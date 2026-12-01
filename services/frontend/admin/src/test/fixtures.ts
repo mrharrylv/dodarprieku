@@ -41,7 +41,7 @@ export const summary = (over: Partial<AdminCharitySummary> = {}): AdminCharitySu
   status: 'approved',
   hasPendingUpdate: false,
   accountEmail: 'anna@ulubele.example',
-  passwordSet: true,
+  accountActive: true,
   createdAt: '2026-11-01T10:00:00.000Z',
   updatedAt: '2026-11-10T10:00:00.000Z',
   views: 10,

@@ -195,6 +195,7 @@ resource "aws_lambda_function" "api" {
       PUBLIC_ORIGIN            = local.public_origin
       ADMIN_ORIGIN             = local.admin_origin
       MAIL_FROM                = var.mail_from
+      CLERK_PUBLISHABLE_KEY    = var.clerk_publishable_key
       SESSION_SECRET_PARAM     = aws_ssm_parameter.session_secret.name
       ADMIN_NOTIFY_EMAIL_PARAM = aws_ssm_parameter.admin_notify_email.name
       ENVIRONMENT              = var.environment

@@ -3,7 +3,7 @@
  * submission's field errors map back onto them.
  */
 
-import { isEmail, type FieldErrors } from '@shared/validate'
+import type { FieldErrors } from '@shared/validate'
 
 import type { ProfileSection } from '@/components/profile-editor/sections'
 import { sectionOf } from '@/components/profile-editor/sections'
@@ -21,17 +21,11 @@ export const sectionsOfStep = (step: number): readonly ProfileSection[] => {
 export const clampStep = (step: number): number => Math.min(Math.max(0, Math.trunc(step)), REVIEW_STEP)
 
 export interface ReviewFields {
-  readonly accountEmail: string
   readonly acceptTerms: boolean
 }
 
-export const validateReview = ({ accountEmail, acceptTerms }: ReviewFields): FieldErrors => {
-  const email = accountEmail.trim()
-  return {
-    ...(email === '' ? { accountEmail: 'required' } : isEmail(email) ? {} : { accountEmail: 'invalid' }),
-    ...(acceptTerms ? {} : { acceptTerms: 'required' }),
-  }
-}
+/** The review step's own field. The account is the signed-in person's, so there is no email to type. */
+export const validateReview = ({ acceptTerms }: ReviewFields): FieldErrors => (acceptTerms ? {} : { acceptTerms: 'required' })
 
 /**
  * The API reports profile errors as `profile.<path>`. This strips the prefix,

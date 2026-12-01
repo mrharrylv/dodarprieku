@@ -61,9 +61,10 @@ describe('the cookie policy', () => {
     expect(screen.getByText(/tiles\.openfreemap\.org/).textContent).toMatch(/nominatim\.openstreetmap\.org/)
   })
 
-  it('describes the session cookie, by name', () => {
+  it("describes the sign-in's cookies, by name", () => {
     renderWithProviders(<CookiesPage />)
-    expect(screen.getByText(/dodar_session/)).toBeInTheDocument()
+    expect(screen.getByText(/__session/)).toBeInTheDocument()
+    expect(screen.getByText(/__session/).textContent).toMatch(/__client_uat/)
   })
 })
 

@@ -7,7 +7,7 @@ import { renderApp } from '../test/render'
 
 const rows = [
   summary({ id: '1', name: 'Ulubele', city: 'Ādaži', status: 'approved', views: 5 }),
-  summary({ id: '2', name: 'Bērnu nams', city: 'Rīga', category: 'bernu-nams', status: 'pending', passwordSet: false }),
+  summary({ id: '2', name: 'Bērnu nams', city: 'Rīga', category: 'bernu-nams', status: 'pending', accountActive: false }),
   summary({ id: '3', name: 'Zupas virtuve', city: 'Rīga', category: 'zupas-virtuve', status: 'suspended', hasPendingUpdate: true }),
 ]
 const names = () => screen.getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell')[0]?.textContent)
@@ -39,7 +39,7 @@ describe('organisations table', () => {
     expect(byName.closest('th')).toHaveAttribute('aria-sort', 'ascending')
     await user.click(byName)
     expect(names()).toEqual(['Zupas virtuve', 'Ulubele', 'Bērnu nams'])
-    expect(screen.getAllByText('Nav').length).toBe(1)
+    expect(screen.getAllByRole('cell', { name: 'Nē' }).length).toBe(1)
   })
 })
 

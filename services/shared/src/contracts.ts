@@ -38,8 +38,6 @@ export const LIMITS = {
   /** A pledger's optional company, shown publicly beside the name. */
   companyName: 120,
   rejectReason: 500,
-  passwordMin: 10,
-  passwordMax: 200,
   /** Bytes, after the browser has resized and re-encoded the image. */
   uploadMaxBytes: 2_000_000,
 } as const
@@ -243,8 +241,10 @@ export interface SubscribeRequest {
 
 export interface ApplicationRequest {
   readonly profile: CharityProfile
-  /** The login email; approval mail goes here. Usually contactPerson.email. */
-  readonly accountEmail: string
+  /**
+   * No login email here: the applicant must be signed in (Clerk), and the API
+   * takes the account email from the verified session token, never the body.
+   */
   readonly acceptTerms: true
   /**
    * A claim: the id of an imported, unclaimed charity this application asks to
@@ -273,24 +273,14 @@ export interface UploadResponse {
 
 export type Role = 'charity' | 'admin'
 
+/**
+ * Who is signed in. `role` is null for a person signed in with Clerk who has
+ * no account here yet: they may register or claim, nothing else.
+ */
 export interface Me {
   readonly email: string
-  readonly role: Role
+  readonly role: Role | null
   readonly charityId?: string
-}
-
-export interface LoginRequest {
-  readonly email: string
-  readonly password: string
-}
-
-export interface SetPasswordRequest {
-  readonly token: string
-  readonly password: string
-}
-
-export interface ForgotPasswordRequest {
-  readonly email: string
 }
 
 export interface PendingUpdate {
@@ -355,7 +345,8 @@ export interface AdminCharitySummary {
   readonly status: CharityStatus
   readonly hasPendingUpdate: boolean
   readonly accountEmail: string
-  readonly passwordSet: boolean
+  /** The account's owner has signed in at least once since approval. */
+  readonly accountActive: boolean
   readonly createdAt: string
   readonly updatedAt: string
   readonly views: number
@@ -392,15 +383,21 @@ export type ApiErrorCode =
   | 'not_found'
   | 'conflict'
   | 'rate_limited'
-  | 'token_invalid'
   | 'too_large'
   | 'server'
 
 /**
- * Mutating requests must carry this header (CSRF defence on top of the
- * SameSite=Strict session cookie). The API rejects a POST/PUT/DELETE without it.
+ * Mutating requests must carry this header. Signed-in requests carry a Clerk
+ * session token as a Bearer header, which a cross-site page cannot add, so the
+ * header now mainly guards the public endpoints (applications, uploads,
+ * pledges, subscribe) against simple cross-site form posts.
  */
 export const CSRF_HEADER = 'x-dodar-request'
 export const CSRF_VALUE = '1'
 
-export const SESSION_COOKIE = 'dodar_session'
+/**
+ * Local development only (`make run` without a Clerk key): the browser sends
+ * `Authorization: Dev <email>` and the local API trusts it. A deployed API
+ * never accepts this scheme.
+ */
+export const DEV_AUTH_SCHEME = 'Dev'

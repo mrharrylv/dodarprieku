@@ -13,6 +13,12 @@ make dev         # the website alone on http://localhost:5173
 make verify      # lint -> test + coverage -> typecheck -> build -> pipeline tests -> terraform
 ```
 
+Sign-in under `make run` is the local Dev sign-in (type a seeded email such as
+`admin@example.com`, no password) unless `CLERK_PUBLISHABLE_KEY=pk_test_...`
+is set in the environment or in a git-ignored `.env.local` at the root; then
+the API, the map and the admin portal use the real Clerk development instance.
+See [`doc/operations.md`](doc/operations.md#clerk-setup).
+
 **Run `make verify` before every commit.** It is exactly what CI runs, in the
 same order, so a green local run means a green pipeline.
 
@@ -87,6 +93,13 @@ third-party request. That promise is kept in code, not by good intentions:
 - **`index.html` carries no third-party tag**, and no inline script:
   production's CSP (`script-src 'self'`) would block it.
 - **Icons are inline SVG**, not a webfont or an icon CDN.
+- **Sign-in is the exception, where it is shown.** The account and
+  registration docks and the admin portal load Clerk (its frontend API host,
+  Cloudflare Turnstile, `img.clerk.com`), and so does every page for a browser
+  that was signed in with an account here (`ClerkHost`, keyed on the
+  `signed-in` hint). Any other visitor never contacts Clerk. The CSP allows
+  those origins only when `clerk_publishable_key` is set. Setup:
+  [`doc/operations.md`](doc/operations.md#clerk-setup).
 
 The mirror of that rule: the cookie policy's table lists **every** key written
 to local storage, and it is generated from `STORAGE_KEYS` so it cannot fall out

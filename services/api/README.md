@@ -22,15 +22,18 @@ npm run build          # esbuild -> dist/index.mjs (ESM; @aws-sdk/* left to the 
 `npm run dev` serves `/api/*` through the same handlers, plus
 `/data/charities.json` and `/media/*` from memory. It is seeded with six
 approved sample charities (Rīga, Jelgava, Liepāja, Daugavpils, Valmiera, Cēsis),
-two pending applications and two accounts, both with the password
-`dev-password-123`:
+two pending applications and two accounts:
 
 | Account | Role |
 | --- | --- |
 | `admin@example.com` | admin |
 | `charity@example.com` | charity (the Rīga shelter) |
 
-Cookies drop `Secure` locally, so they work over plain http. Allowed origins
+Sign-in: with `CLERK_PUBLISHABLE_KEY` set in the environment the dev server
+verifies real Clerk session tokens (the dev instance), and the accounts above
+sign in under their emails. Without it, the local API accepts
+`Authorization: Dev <email>` instead, which the website's and admin portal's
+dev sign-in forms send; a deployed API never accepts that scheme. Allowed origins
 are `PUBLIC_ORIGIN` (default `http://localhost:5173`), `ADMIN_ORIGIN` (default
 `http://localhost:5174`) and any localhost port. Point the Vite dev servers'
 `/api`, `/data` and `/media` proxies at `http://localhost:8787`. `PORT`
@@ -45,7 +48,8 @@ changes the port.
 | `PUBLIC_ORIGIN` | `https://dodarprieku.hagroup.lv` |
 | `ADMIN_ORIGIN` | `https://admin.dodarprieku.hagroup.lv` |
 | `MAIL_FROM` | `Dod ar prieku <info@hagroup.lv>` |
-| `SESSION_SECRET_PARAM` | SSM SecureString name, at least 32 characters, read once per container |
+| `SESSION_SECRET_PARAM` | SSM SecureString name, at least 32 characters, read once per container: the HMAC key for hashing client IPs in rate limits (the name predates Clerk) |
+| `CLERK_PUBLISHABLE_KEY` | optional `pk_test_...` / `pk_live_...`; the API verifies Clerk session tokens against the Frontend API host inside it. Empty: sign-in is off (locally: the Dev scheme) |
 | `ADMIN_NOTIFY_EMAIL_PARAM` | SSM String name; empty variable, or a value of `none`, turns notifications off |
 | `ENVIRONMENT` | `dev`, `prod`; `local` only for the dev server |
 
@@ -64,6 +68,13 @@ changes the port.
 
 ## Behaviour worth knowing
 
+- Signed-in requests carry `Authorization: Bearer <Clerk session token>`
+  (RS256, JWKS at `https://<fapi-host>/.well-known/jwks.json`, `azp` must be
+  one of the two hosts). The token's custom `email` claim
+  (`{"email": "{{user.primary_email_address}}", "email_verified": "{{user.email_verified}}"}`,
+  set in the Clerk dashboard) is looked up as `ACCOUNT#<email>`, which gives
+  the role. A token whose `email_verified` is not `true` is refused. No account: `GET
+  /auth/me` answers `role: null`, and the person may only register or claim.
 - Mutations need `x-dodar-request: 1`; a browser `Origin` other than the two
   hosts is refused with 403.
 - The client IP for rate limits is `CloudFront-Viewer-Address`, then the last

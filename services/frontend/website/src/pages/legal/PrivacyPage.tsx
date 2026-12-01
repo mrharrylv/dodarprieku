@@ -71,6 +71,7 @@ export const PrivacyPage = () => {
         <p>{t('privacy.sharing.lead')}</p>
         <ul>
           <li>{t('privacy.sharing.hosting')}</li>
+          <li>{t('privacy.sharing.auth')}</li>
           <li>{t('privacy.sharing.email', v)}</li>
           <li>{t('privacy.sharing.map')}</li>
           <li>{t('privacy.sharing.search')}</li>

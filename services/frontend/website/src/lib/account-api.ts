@@ -23,6 +23,7 @@ import {
 } from '@shared/contracts'
 
 import { REQUEST_TIMEOUT_MS } from '@/config/constants'
+import { authorizationHeader } from './auth-header'
 
 /** What a call can fail with: an API code, or a failure the API never got to answer. */
 export type ApiFailureKind = ApiErrorCode | 'network' | 'timeout' | 'invalid_response'
@@ -46,7 +47,6 @@ const API_ERROR_CODES: readonly ApiErrorCode[] = [
   'not_found',
   'conflict',
   'rate_limited',
-  'token_invalid',
   'too_large',
   'server',
 ]
@@ -76,10 +76,17 @@ export const interpretBody = <T>(status: number, body: unknown): ApiResult<T> =>
   return isStringMap(body.fields) ? { ok: false, error, status, fields: body.fields } : { ok: false, error, status }
 }
 
-const headersFor = (method: Method, hasBody: boolean): Record<string, string> => ({
+/**
+ * The request's headers. `authorization` is the signed-in person's session
+ * (`lib/auth-header.ts`): Clerk's `Bearer <token>`, or `Dev <email>` on the dev
+ * server. Without a session it is left out, and the API answers 401 where one
+ * is needed, which the pages treat as signed out.
+ */
+export const headersFor = (method: Method, hasBody: boolean, authorization: string | null): Record<string, string> => ({
   accept: 'application/json',
   ...(hasBody ? { 'content-type': 'application/json' } : {}),
   ...(method === 'GET' ? {} : { [CSRF_HEADER]: CSRF_VALUE }),
+  ...(authorization === null ? {} : { authorization }),
 })
 
 export const apiRequest = async <T>(
@@ -88,12 +95,13 @@ export const apiRequest = async <T>(
   body?: unknown,
   timeoutMs: number = REQUEST_TIMEOUT_MS,
 ): Promise<ApiResult<T>> => {
+  const authorization = await authorizationHeader()
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   const init: RequestInit = {
     method,
     credentials: 'same-origin',
-    headers: headersFor(method, body !== undefined),
+    headers: headersFor(method, body !== undefined, authorization),
     signal: controller.signal,
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   }
@@ -115,11 +123,7 @@ export const apiRequest = async <T>(
 export const API_PATHS = {
   applications: '/api/applications',
   uploads: '/api/uploads',
-  login: '/api/auth/login',
-  logout: '/api/auth/logout',
   me: '/api/auth/me',
-  setPassword: '/api/auth/set-password',
-  forgot: '/api/auth/forgot',
   account: '/api/account',
   profile: '/api/account/profile',
   pledges: '/api/account/pledges',
@@ -131,16 +135,7 @@ export const submitApplication = (request: ApplicationRequest) =>
 
 export const uploadImage = (request: UploadRequest) => apiRequest<UploadResponse>('POST', API_PATHS.uploads, request)
 
-export const login = (email: string, password: string) => apiRequest<Me>('POST', API_PATHS.login, { email, password })
-
-export const logout = () => apiRequest<Record<string, never>>('POST', API_PATHS.logout)
-
 export const fetchMe = () => apiRequest<Me>('GET', API_PATHS.me)
-
-export const setPassword = (token: string, password: string) =>
-  apiRequest<Me>('POST', API_PATHS.setPassword, { token, password })
-
-export const forgotPassword = (email: string) => apiRequest<Record<string, never>>('POST', API_PATHS.forgot, { email })
 
 export const fetchAccount = () => apiRequest<AccountView>('GET', API_PATHS.account)
 

@@ -1,7 +1,7 @@
 /** Test wiring: in-memory deps, a fixed clock, predictable ids and a request helper. */
-import { CSRF_HEADER, CSRF_VALUE, SESSION_COOKIE, type CharityProfile } from '../../../shared/src/contracts'
+import { CSRF_HEADER, CSRF_VALUE, type CharityProfile } from '../../../shared/src/contracts'
 import { createApp, type App } from '../app'
-import { hashPassword } from '../auth/password'
+import { credentialsOf, verifiedEmail, type Verifier } from '../auth/credentials'
 import { loadConfig } from '../config'
 import type { Deps } from '../deps'
 import type { ApiRequest, ApiResult } from '../http/types'
@@ -13,8 +13,7 @@ import { createMemoryStorage, type MemoryStorage } from '../storage/memory'
 
 export const PUBLIC_ORIGIN = 'https://dodarprieku.hagroup.lv'
 export const ADMIN_ORIGIN = 'https://admin.dodarprieku.hagroup.lv'
-export const SECRET = 'test-session-secret-0123456789abcdef'
-export const PASSWORD = 'correct-horse-battery'
+export const SECRET = 'test-ip-hash-key-0123456789abcdef'
 export const ORIGIN_VERIFY_HEADER = 'x-dodar-origin-verify'
 export const ORIGIN_VERIFY_SECRET = 'test-origin-verify-secret-0123456789'
 
@@ -23,8 +22,6 @@ export interface TestDeps extends Deps {
   readonly storage: MemoryStorage
   readonly mailer: MemoryMailer
   readonly logs: string[]
-  /** Every pad `withFloor` asked for, in ms. */
-  readonly sleeps: number[]
   readonly setNow: (iso: string) => void
 }
 
@@ -43,17 +40,27 @@ export const testConfig = (overrides: Record<string, string> = {}) =>
     ...overrides,
   })
 
+/**
+ * The fake verifier: `Bearer <email>` signs that email in. The real Clerk
+ * verifier has its own tests (auth/clerk.test.ts).
+ */
+export const testVerifier: Verifier = {
+  verify: async (authorization) => {
+    const email = verifiedEmail(credentialsOf(authorization, 'Bearer'))
+    return email === undefined ? undefined : { email }
+  },
+}
+
 export const createTestDeps = (opts: { notify?: boolean; local?: boolean } = {}): TestDeps => {
   let now = new Date('2026-11-25T10:00:00.000Z')
   let seq = 0
   const logs: string[] = []
-  const sleeps: number[] = []
   return {
     repo: createMemoryRepository(),
     storage: createMemoryStorage(),
     mailer: createMemoryMailer(),
     config: testConfig(opts.local ? { ENVIRONMENT: 'local' } : {}),
-    secrets: { sessionSecret: SECRET, ...(opts.notify === false ? {} : { adminNotifyEmail: 'notify@hagroup.lv' }) },
+    secrets: { ipHashKey: SECRET, ...(opts.notify === false ? {} : { adminNotifyEmail: 'notify@hagroup.lv' }) },
     now: () => now,
     uuid: () => {
       seq += 1
@@ -61,10 +68,7 @@ export const createTestDeps = (opts: { notify?: boolean; local?: boolean } = {})
     },
     log: createLogger({}, (line) => logs.push(line)),
     logs,
-    sleeps,
-    sleep: async (ms) => {
-      sleeps.push(ms)
-    },
+    auth: testVerifier,
     setNow: (iso) => {
       now = new Date(iso)
     },
@@ -74,7 +78,8 @@ export const createTestDeps = (opts: { notify?: boolean; local?: boolean } = {})
 export interface Call {
   readonly body?: unknown
   readonly rawBody?: string
-  readonly cookie?: string
+  /** The signed-in email (see testVerifier): sent as `Authorization: Bearer <token>`. */
+  readonly token?: string
   readonly headers?: Record<string, string>
   readonly query?: Record<string, string>
   readonly ip?: string
@@ -92,9 +97,9 @@ export const call = (app: App, method: string, path: string, c: Call = {}): Prom
     headers: {
       ...(c.originVerify !== false ? { [ORIGIN_VERIFY_HEADER]: ORIGIN_VERIFY_SECRET } : {}),
       ...(mutating && c.csrf !== false ? { [CSRF_HEADER]: CSRF_VALUE } : {}),
+      ...(c.token ? { authorization: `Bearer ${c.token}` } : {}),
       ...(c.headers ?? {}),
     },
-    cookies: c.cookie ? { [SESSION_COOKIE]: c.cookie } : {},
     body: c.rawBody ?? (c.body === undefined ? '' : JSON.stringify(c.body)),
     ip: c.ip ?? '203.0.113.7',
     requestId: 'req-test',
@@ -111,13 +116,6 @@ export const data = <T = any>(r: ApiResult): T => {
 export const errorOf = (r: ApiResult): { status: number; error: string; fields?: Record<string, string> } => {
   const body = r.body as { ok: boolean; error: string; fields?: Record<string, string> }
   return { status: r.status, error: body.error, ...(body.fields ? { fields: body.fields } : {}) }
-}
-
-/** The token value from a Set-Cookie line. */
-export const cookieToken = (r: ApiResult): string => {
-  const line = r.cookies?.find((c) => c.startsWith(`${SESSION_COOKIE}=`))
-  if (!line) throw new Error('no session cookie')
-  return line.split(';')[0]!.slice(SESSION_COOKIE.length + 1)
 }
 
 export const validProfile = (overrides: Partial<CharityProfile> = {}): CharityProfile => ({
@@ -147,10 +145,8 @@ export const validProfile = (overrides: Partial<CharityProfile> = {}): CharityPr
 
 export const putAccount = async (deps: TestDeps, a: Partial<AccountRecord> & Pick<AccountRecord, 'email' | 'role'>) => {
   const account: AccountRecord = {
-    sessionVersion: 0,
     createdAt: deps.now().toISOString(),
     updatedAt: deps.now().toISOString(),
-    passwordHash: await hashPassword(PASSWORD),
     ...a,
   }
   await deps.repo.putAccount(account)
@@ -179,7 +175,8 @@ export const putCharity = async (deps: TestDeps, c: Partial<CharityRecord> = {})
 export interface World {
   readonly deps: TestDeps
   readonly app: App
-  login: (email: string, password?: string) => Promise<string>
+  /** The token that signs `email` in (any email, account or not). */
+  signIn: (email: string) => Promise<string>
 }
 
 export const world = (opts: { notify?: boolean; local?: boolean } = {}): World => {
@@ -188,19 +185,19 @@ export const world = (opts: { notify?: boolean; local?: boolean } = {}): World =
   return {
     deps,
     app,
-    login: async (email, password = PASSWORD) => cookieToken(await call(app, 'POST', '/auth/login', { body: { email, password } })),
+    signIn: async (email) => email,
   }
 }
 
 /** An admin account and its session token. */
 export const asAdmin = async (w: World): Promise<string> => {
   await putAccount(w.deps, { email: 'admin@hagroup.lv', role: 'admin' })
-  return w.login('admin@hagroup.lv')
+  return w.signIn('admin@hagroup.lv')
 }
 
-/** An approved charity with a password-set account, and its session token. */
-export const asCharity = async (w: World, c: Partial<CharityRecord> = {}): Promise<{ charity: CharityRecord; cookie: string }> => {
+/** An approved charity with its account, and its session token. */
+export const asCharity = async (w: World, c: Partial<CharityRecord> = {}): Promise<{ charity: CharityRecord; token: string }> => {
   const charity = await putCharity(w.deps, c)
   await putAccount(w.deps, { email: charity.accountEmail, role: 'charity', charityId: charity.id })
-  return { charity, cookie: await w.login(charity.accountEmail) }
+  return { charity, token: await w.signIn(charity.accountEmail) }
 }

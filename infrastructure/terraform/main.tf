@@ -5,7 +5,7 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 5.0"
     }
-    # The API's session secret (app_data.tf).
+    # The API's IP-hashing key for rate limits (app_data.tf).
     random = {
       source  = "hashicorp/random"
       version = "~> 3.6"

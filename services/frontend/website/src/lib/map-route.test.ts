@@ -9,12 +9,16 @@ describe('mapRouteOf', () => {
     expect(mapRouteOf(ROUTES.charity)).toEqual({ dock: null, info: false, charitySlug: null })
   })
 
-  it('opens the registration and the account panel with its views', () => {
+  it('opens the registration and the account panel', () => {
     expect(mapRouteOf(ROUTES.register).dock).toEqual({ kind: 'register' })
-    expect(mapRouteOf(ROUTES.account).dock).toEqual({ kind: 'account', view: 'main' })
-    expect(mapRouteOf(`${ROUTES.account}/`).dock).toEqual({ kind: 'account', view: 'main' })
-    expect(mapRouteOf(ROUTES.forgotPassword).dock).toEqual({ kind: 'account', view: 'forgot' })
-    expect(mapRouteOf(ROUTES.setPassword).dock).toEqual({ kind: 'account', view: 'set-password' })
+    expect(mapRouteOf(ROUTES.account).dock).toEqual({ kind: 'account' })
+    expect(mapRouteOf(`${ROUTES.account}/`).dock).toEqual({ kind: 'account' })
+  })
+
+  it('opens nothing at the retired password addresses: the edge sends them to /konts', () => {
+    expect(mapRouteOf('/konts/parole').dock).toBeNull()
+    expect(mapRouteOf('/konts/aizmirsu').dock).toBeNull()
+    expect(isMapPath('/konts/parole')).toBe(false)
   })
 
   it('opens the info panel on the old about page', () => {
@@ -39,17 +43,15 @@ describe('isMapPath', () => {
 describe('dockPath and sameDock', () => {
   it.each<[Dock, string]>([
     [{ kind: 'register' }, ROUTES.register],
-    [{ kind: 'account', view: 'main' }, ROUTES.account],
-    [{ kind: 'account', view: 'forgot' }, ROUTES.forgotPassword],
-    [{ kind: 'account', view: 'set-password' }, ROUTES.setPassword],
+    [{ kind: 'account' }, ROUTES.account],
   ])('round-trips %o', (dock, path) => {
     expect(dockPath(dock)).toBe(path)
     expect(mapRouteOf(path).dock).toEqual(dock)
   })
 
-  it('treats the account views as one panel', () => {
-    expect(sameDock({ kind: 'account', view: 'main' }, { kind: 'account', view: 'forgot' })).toBe(true)
-    expect(sameDock({ kind: 'register' }, { kind: 'account', view: 'main' })).toBe(false)
+  it('compares docks by their panel', () => {
+    expect(sameDock({ kind: 'account' }, { kind: 'account' })).toBe(true)
+    expect(sameDock({ kind: 'register' }, { kind: 'account' })).toBe(false)
     expect(sameDock(null, null)).toBe(true)
   })
 })

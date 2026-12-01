@@ -1,155 +1,62 @@
 import { describe, expect, it } from 'vitest'
-import { hashToken } from '../auth/tokens'
-import { createSessionToken } from '../auth/session'
-import { PASSWORD, SECRET, asCharity, call, cookieToken, data, errorOf, putAccount, world } from '../test/helpers'
-import { FORGOT_FLOOR_MS, createToken } from './auth'
+import { asAdmin, asCharity, call, data, errorOf, putAccount, world } from '../test/helpers'
 
-describe('login, me, logout', () => {
-  it('logs in, sets a strict secure cookie, and answers /me', async () => {
+describe('GET /auth/me', () => {
+  it('answers for an account with its role and charity', async () => {
     const w = world()
-    await putAccount(w.deps, { email: 'admin@hagroup.lv', role: 'admin' })
-    const res = await call(w.app, 'POST', '/auth/login', { body: { email: ' Admin@HAGroup.lv ', password: PASSWORD } })
-    expect(data(res)).toEqual({ email: 'admin@hagroup.lv', role: 'admin' })
-    expect(res.cookies?.[0]).toMatch(/^dodar_session=[^;]+; HttpOnly; Secure; SameSite=Strict; Path=\/api; Max-Age=604800$/)
-    expect(data(await call(w.app, 'GET', '/auth/me', { cookie: cookieToken(res) }))).toEqual({ email: 'admin@hagroup.lv', role: 'admin' })
+    const { token } = await asCharity(w)
+    expect(data(await call(w.app, 'GET', '/auth/me', { token }))).toEqual({
+      email: 'owner@kepa.example.com', role: 'charity', charityId: 'c1',
+    })
+    const admin = await asAdmin(w)
+    expect(data(await call(w.app, 'GET', '/auth/me', { token: admin }))).toEqual({ email: 'admin@hagroup.lv', role: 'admin' })
   })
 
-  it('drops Secure for plain-http local dev', async () => {
-    const w = world({ local: true })
-    await putAccount(w.deps, { email: 'a@b.lv', role: 'admin' })
-    const res = await call(w.app, 'POST', '/auth/login', { body: { email: 'a@b.lv', password: PASSWORD } })
-    expect(res.cookies?.[0]).not.toContain('Secure')
-  })
-
-  it('answers 401 alike for a wrong password, no password yet, and no account', async () => {
+  it('answers role null for a Clerk user with no account here, and writes nothing', async () => {
     const w = world()
-    await putAccount(w.deps, { email: 'a@b.lv', role: 'admin' })
-    await putAccount(w.deps, { email: 'new@b.lv', role: 'admin', passwordHash: undefined as never })
-    for (const body of [
-      { email: 'a@b.lv', password: 'wrong-password' },
-      { email: 'new@b.lv', password: PASSWORD },
-      { email: 'nobody@b.lv', password: PASSWORD },
-      { email: '', password: '' },
-    ]) {
-      expect(errorOf(await call(w.app, 'POST', '/auth/login', { body }))).toEqual({ status: 401, error: 'unauthorized' })
-    }
-    expect(w.deps.logs.join('\n')).not.toContain('wrong-password')
+    expect(data(await call(w.app, 'GET', '/auth/me', { token: 'New@B.lv' }))).toEqual({ email: 'new@b.lv', role: null })
+    expect(await w.deps.repo.getAccount('new@b.lv')).toBeUndefined()
   })
 
-  it('rate limits login to 10 per 15 minutes', async () => {
+  it('is 401 without a token or with one the verifier refuses', async () => {
     const w = world()
-    for (let i = 0; i < 10; i += 1) await call(w.app, 'POST', '/auth/login', { body: {} })
-    expect(errorOf(await call(w.app, 'POST', '/auth/login', { body: {} })).status).toBe(429)
+    expect(errorOf(await call(w.app, 'GET', '/auth/me'))).toEqual({ status: 401, error: 'unauthorized' })
+    expect(errorOf(await call(w.app, 'GET', '/auth/me', { token: 'garbage' })).status).toBe(401)
+    expect(errorOf(await call(w.app, 'GET', '/auth/me', { headers: { authorization: 'Dev admin@hagroup.lv' } })).status).toBe(401)
   })
 
-  it('logs out by clearing the cookie', async () => {
-    const w = world()
-    const res = await call(w.app, 'POST', '/auth/logout')
-    expect(data(res)).toEqual({})
-    expect(res.cookies?.[0]).toContain('Max-Age=0')
-  })
-
-  it('revokes the session on logout, so a copied token stops working', async () => {
-    const w = world()
-    const { cookie } = await asCharity(w)
-    expect(data(await call(w.app, 'GET', '/auth/me', { cookie })).role).toBe('charity')
-    expect(data(await call(w.app, 'POST', '/auth/logout', { cookie }))).toEqual({})
-    expect(errorOf(await call(w.app, 'GET', '/auth/me', { cookie })).status).toBe(401)
-    expect((await w.deps.repo.getAccount('owner@kepa.example.com'))?.sessionVersion).toBe(1)
-    expect(data(await call(w.app, 'GET', '/auth/me', { cookie: await w.login('owner@kepa.example.com') })).role).toBe('charity')
-  })
-
-  it('refuses /me without, or with a stale, session', async () => {
-    const w = world()
-    const { cookie } = await asCharity(w)
-    expect(errorOf(await call(w.app, 'GET', '/auth/me')).status).toBe(401)
-    expect(errorOf(await call(w.app, 'GET', '/auth/me', { cookie: 'garbage' })).status).toBe(401)
-    const account = (await w.deps.repo.getAccount('owner@kepa.example.com'))!
-    await w.deps.repo.putAccount({ ...account, sessionVersion: 5 })
-    expect(errorOf(await call(w.app, 'GET', '/auth/me', { cookie })).status).toBe(401)
-  })
-
-  it('refuses a token whose role or charity no longer matches the account', async () => {
+  it('records the first sign-in once and never moves it', async () => {
     const w = world()
     await putAccount(w.deps, { email: 'a@b.lv', role: 'charity', charityId: 'c1' })
-    const now = w.deps.now()
-    const asAdminToken = createSessionToken({ email: 'a@b.lv', role: 'admin', v: 0 }, SECRET, now)
-    const otherCharity = createSessionToken({ email: 'a@b.lv', role: 'charity', charityId: 'c9', v: 0 }, SECRET, now)
-    const gone = createSessionToken({ email: 'gone@b.lv', role: 'admin', v: 0 }, SECRET, now)
-    for (const cookie of [asAdminToken, otherCharity, gone]) {
-      expect(errorOf(await call(w.app, 'GET', '/auth/me', { cookie })).status).toBe(401)
+    data(await call(w.app, 'GET', '/auth/me', { token: 'a@b.lv' }))
+    expect((await w.deps.repo.getAccount('a@b.lv'))?.firstSignInAt).toBe('2026-11-25T10:00:00.000Z')
+    w.deps.setNow('2026-12-01T09:00:00.000Z')
+    data(await call(w.app, 'GET', '/auth/me', { token: 'a@b.lv' }))
+    const account = await w.deps.repo.getAccount('a@b.lv')
+    expect(account).toMatchObject({ firstSignInAt: '2026-11-25T10:00:00.000Z', role: 'charity', charityId: 'c1' })
+    expect(w.deps.logs.filter((l) => l.includes('first sign-in'))).toHaveLength(1)
+  })
+
+  it('has no login, logout, set-password or forgot endpoints any more', async () => {
+    const w = world()
+    for (const path of ['/auth/login', '/auth/logout', '/auth/set-password', '/auth/forgot']) {
+      expect(errorOf(await call(w.app, 'POST', path, { body: {} })).status).toBe(404)
     }
   })
 })
 
-describe('set-password', () => {
-  it('sets the password, burns the token, bumps the session version and logs in', async () => {
+describe('role checks', () => {
+  it('admin routes: 401 signed out, 403 for a charity or a Clerk user without an account', async () => {
     const w = world()
-    await putAccount(w.deps, { email: 'a@b.lv', role: 'charity', charityId: 'c1', passwordHash: undefined as never })
-    const token = await createToken(w.deps, 'a@b.lv', 'set-password')
-    const res = await call(w.app, 'POST', '/auth/set-password', { body: { token, password: 'jauna-parole-123' } })
-    expect(data(res)).toEqual({ email: 'a@b.lv', role: 'charity', charityId: 'c1' })
-    expect((await w.deps.repo.getAccount('a@b.lv'))?.sessionVersion).toBe(1)
-    expect(data(await call(w.app, 'GET', '/auth/me', { cookie: cookieToken(res) })).email).toBe('a@b.lv')
-    expect(w.deps.repo.tokenCount()).toBe(0)
-    const again = await call(w.app, 'POST', '/auth/set-password', { body: { token, password: 'jauna-parole-123' } })
-    expect(errorOf(again)).toEqual({ status: 400, error: 'token_invalid' })
-    expect(await w.login('a@b.lv', 'jauna-parole-123')).toBeTruthy()
+    const { token } = await asCharity(w)
+    expect(errorOf(await call(w.app, 'GET', '/admin/charities')).status).toBe(401)
+    expect(errorOf(await call(w.app, 'GET', '/admin/charities', { token })).status).toBe(403)
+    expect(errorOf(await call(w.app, 'GET', '/admin/charities', { token: 'stranger@b.lv' })).status).toBe(403)
+    expect(data(await call(w.app, 'GET', '/admin/charities', { token: await asAdmin(w) }))).toHaveLength(1)
   })
 
-  it('validates the password before spending the token', async () => {
+  it('charity routes: 403 for a Clerk user without an account', async () => {
     const w = world()
-    await putAccount(w.deps, { email: 'a@b.lv', role: 'admin' })
-    const token = await createToken(w.deps, 'a@b.lv', 'reset')
-    const res = await call(w.app, 'POST', '/auth/set-password', { body: { token, password: 'short' } })
-    expect(errorOf(res)).toEqual({ status: 400, error: 'validation', fields: { password: 'too_short' } })
-    expect(w.deps.repo.tokenCount()).toBe(1)
-  })
-
-  it('refuses expired, missing and orphaned tokens', async () => {
-    const w = world()
-    await putAccount(w.deps, { email: 'a@b.lv', role: 'admin' })
-    const expired = await createToken(w.deps, 'a@b.lv', 'reset')
-    w.deps.setNow('2026-11-25T11:00:01.000Z')
-    const body = (token: string) => ({ body: { token, password: 'jauna-parole-123' } })
-    expect(errorOf(await call(w.app, 'POST', '/auth/set-password', body(expired))).error).toBe('token_invalid')
-    expect(errorOf(await call(w.app, 'POST', '/auth/set-password', body(''))).error).toBe('token_invalid')
-    await w.deps.repo.putToken({ hash: hashToken('orphan'), purpose: 'reset', email: 'gone@b.lv', expiresAt: 9e9 })
-    expect(errorOf(await call(w.app, 'POST', '/auth/set-password', body('orphan'))).error).toBe('token_invalid')
-  })
-})
-
-describe('forgot', () => {
-  it('emails a 1-hour reset link to the public site for a charity', async () => {
-    const w = world()
-    await putAccount(w.deps, { email: 'a@b.lv', role: 'charity', charityId: 'c1' })
-    expect(data(await call(w.app, 'POST', '/auth/forgot', { body: { email: 'A@b.lv' } }))).toEqual({})
-    const [mail] = w.deps.mailer.sent()
-    expect(mail?.text).toMatch(/https:\/\/dodarprieku\.hagroup\.lv\/konts\/parole\?token=[\w-]+&reset=1/)
-    expect(mail?.html).toContain('&amp;reset=1')
-  })
-
-  it('sends admins to the admin host', async () => {
-    const w = world()
-    await putAccount(w.deps, { email: 'admin@hagroup.lv', role: 'admin' })
-    await call(w.app, 'POST', '/auth/forgot', { body: { email: 'admin@hagroup.lv' } })
-    expect(w.deps.mailer.sent()[0]?.text).toContain('https://admin.dodarprieku.hagroup.lv/parole?token=')
-  })
-
-  it('answers the same for an unknown email, and validates the format', async () => {
-    const w = world()
-    expect(data(await call(w.app, 'POST', '/auth/forgot', { body: { email: 'nobody@b.lv' } }))).toEqual({})
-    expect(w.deps.mailer.sent()).toHaveLength(0)
-    expect(errorOf(await call(w.app, 'POST', '/auth/forgot', { body: {} })).fields).toEqual({ email: 'required' })
-    expect(errorOf(await call(w.app, 'POST', '/auth/forgot', { body: { email: 'x' } })).fields).toEqual({ email: 'invalid' })
-  })
-
-  it('pads both paths to the same minimum time', async () => {
-    const w = world()
-    await putAccount(w.deps, { email: 'a@b.lv', role: 'charity', charityId: 'c1' })
-    await call(w.app, 'POST', '/auth/forgot', { body: { email: 'a@b.lv' } })
-    await call(w.app, 'POST', '/auth/forgot', { body: { email: 'nobody@b.lv' } })
-    expect(w.deps.sleeps).toHaveLength(2)
-    for (const ms of w.deps.sleeps) expect(ms).toBeGreaterThan(FORGOT_FLOOR_MS - 200)
+    expect(errorOf(await call(w.app, 'GET', '/account', { token: 'stranger@b.lv' })).status).toBe(403)
   })
 })

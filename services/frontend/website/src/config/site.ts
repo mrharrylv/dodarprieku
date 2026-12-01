@@ -186,8 +186,6 @@ export const ROUTES = {
   charity: '/organizacija',
   register: '/registreties',
   account: '/konts',
-  setPassword: '/konts/parole',
-  forgotPassword: '/konts/aizmirsu',
   about: '/par-projektu',
   privacy: '/legal/privacy',
   cookies: '/legal/cookies',
@@ -241,7 +239,7 @@ export const STORAGE_KEYS = {
   viewedCharities: 'dodarprieku.viewed',
   /** Session storage: the unfinished registration form, so a reload does not lose it. */
   registerDraft: 'dodarprieku.register-draft',
-  /** Local storage: this browser has seen an account session, so the map hides "Kļūt par saņēmēju". */
+  /** Local storage: the person signed in here has an organisation's account, so the map hides "Kļūt par saņēmēju". */
   signedIn: 'dodarprieku.signed-in',
 } as const
 

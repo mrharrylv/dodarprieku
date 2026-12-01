@@ -47,8 +47,8 @@ const withSuspense = (element: ReactNode) => (
  * The route table for one style.
  *
  * There is one page, the map. The addresses that used to be pages of their
- * own (`/organizacija/:slug`, `/registreties`, `/konts`, `/konts/parole`,
- * `/konts/aizmirsu`, `/par-projektu`) are child routes of the map's layout
+ * own (`/organizacija/:slug`, `/registreties`, `/konts`, `/par-projektu`)
+ * are child routes of the map's layout
  * route that render nothing: the map stays mounted as the address changes and
  * reads it to know which panel to open (`lib/map-route`). The legal pages and
  * the 404 render inside the style's shell. `App` calls this with the

@@ -2,47 +2,83 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ROUTES } from '@/config/site'
-import { SIGNED_IN_HINT, resetSignedIn } from '@/hooks/useSignedIn'
+import { HAS_ACCOUNT_HINT, resetHasAccount } from '@/hooks/useHasAccount'
 import { fakeFetch } from '@/lib/snapshot.fixtures'
+import { signedInAs, signedOut } from '@/test/auth'
 import { renderWithProviders } from '@/test/render'
 import { HelpTab } from './InfoTabs'
 import { MapActions } from './MapActions'
 
 const ME = '/api/auth/me'
-/** A browser that has seen a session: the hint is set, and the API confirms it. */
-const signedIn = () => {
-  window.localStorage.setItem(SIGNED_IN_HINT, '1')
-  vi.stubGlobal('fetch', fakeFetch({ [ME]: { body: { ok: true, data: { email: 'a@b.lv', role: 'charity', charityId: 'c1' } } } }))
-}
+const meAnswers = (role: string | null) =>
+  vi.stubGlobal('fetch', fakeFetch({ [ME]: { body: { ok: true, data: { email: 'a@b.lv', role, ...(role === 'charity' ? { charityId: 'c1' } : {}) } } } }))
 const anonymous = () => vi.stubGlobal('fetch', fakeFetch({ [ME]: { status: 401, body: { ok: false, error: 'unauthorized' } } }))
+const both = (
+  <>
+    <MapActions />
+    <HelpTab />
+  </>
+)
+const registerLinks = () => screen.queryAllByRole('link', { name: /Kļūt par saņēmēju/ })
 
 describe('"+ Kļūt par saņēmēju" and who sees it', () => {
-  afterEach(() => resetSignedIn())
+  afterEach(() => resetHasAccount())
 
-  it('is offered to an anonymous visitor, top right and in the info panel', async () => {
+  it('is offered to a signed-out visitor, top right and in the info panel, with no request', async () => {
     anonymous()
-    renderWithProviders(
-      <>
-        <MapActions />
-        <HelpTab />
-      </>,
-    )
+    renderWithProviders(both, { auth: signedOut() })
     expect(await screen.findAllByRole('link', { name: /Kļūt par saņēmēju/ })).toHaveLength(2)
-    // No hint, no question: an anonymous visitor's page logs no 401.
+    // Signed out, nothing to ask: an anonymous visitor's page logs no 401.
     expect(fetch).not.toHaveBeenCalled()
   })
 
-  it('is hidden everywhere from someone logged in', async () => {
-    signedIn()
-    renderWithProviders(
-      <>
-        <MapActions />
-        <HelpTab />
-      </>,
-    )
-    await waitFor(() => expect(screen.queryAllByRole('link', { name: /Kļūt par saņēmēju/ })).toHaveLength(0))
+  it('drops a stale hint once the sign-in says signed out', async () => {
+    anonymous()
+    window.localStorage.setItem(HAS_ACCOUNT_HINT, '1')
+    renderWithProviders(both, { auth: signedOut() })
+    await waitFor(() => expect(registerLinks()).toHaveLength(2))
+    expect(window.localStorage.getItem(HAS_ACCOUNT_HINT)).toBeNull()
+  })
+
+  it('is hidden everywhere from someone signed in whose address has an account', async () => {
+    meAnswers('charity')
+    renderWithProviders(both, { auth: signedInAs('a@b.lv') })
+    await waitFor(() => expect(registerLinks()).toHaveLength(0))
+    expect(window.localStorage.getItem(HAS_ACCOUNT_HINT)).toBe('1')
     // The way into the account stays, on the right where its panel opens.
     expect(screen.getByRole('group', { name: 'Pieteikšanās' })).toContainElement(screen.getAllByRole('link', { name: 'Mans konts' })[0] ?? null)
+  })
+
+  it('stays for someone signed in with no organisation yet: they may still register', async () => {
+    meAnswers(null)
+    window.localStorage.setItem(HAS_ACCOUNT_HINT, '1')
+    renderWithProviders(both, { auth: signedInAs('a@b.lv') })
+    await waitFor(() => expect(registerLinks()).toHaveLength(2))
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('trusts the hint while the sign-in is loading, so the button does not flash', () => {
+    const fetcher = vi.fn()
+    vi.stubGlobal('fetch', fetcher)
+    window.localStorage.setItem(HAS_ACCOUNT_HINT, '1')
+    renderWithProviders(both)
+    expect(registerLinks()).toHaveLength(0)
+    expect(fetcher).not.toHaveBeenCalled()
+  })
+
+  it('keeps what it knows when the check fails for another reason than the session', async () => {
+    vi.stubGlobal('fetch', fakeFetch({ [ME]: { status: 503, body: { ok: false, error: 'server' } } }))
+    window.localStorage.setItem(HAS_ACCOUNT_HINT, '1')
+    renderWithProviders(both, { auth: signedInAs('a@b.lv') })
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1))
+    expect(registerLinks()).toHaveLength(0)
+  })
+
+  it('drops the hint when the API refuses the session', async () => {
+    anonymous()
+    window.localStorage.setItem(HAS_ACCOUNT_HINT, '1')
+    renderWithProviders(both, { auth: signedInAs('a@b.lv') })
+    await waitFor(() => expect(registerLinks()).toHaveLength(2))
   })
 
   it('offers "Mans konts" under it, on the right, to everyone', () => {

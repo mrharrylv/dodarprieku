@@ -10,15 +10,10 @@ import { loadAccountDock, loadRegisterPanel } from './dock-chunks'
 const RegisterPanel = lazy(() => loadRegisterPanel().then((m) => ({ default: m.RegisterPanel })))
 const AccountDock = lazy(() => loadAccountDock().then((m) => ({ default: m.AccountDock })))
 
-const titleKey = (dock: Dock): string => {
-  if (dock.kind === 'register') return 'dock.register'
-  if (dock.view === 'forgot') return 'dock.forgot'
-  if (dock.view === 'set-password') return 'dock.setPassword'
-  return 'dock.account'
-}
+const titleKey = (dock: Dock): string => (dock.kind === 'register' ? 'dock.register' : 'dock.account')
 
 /**
- * The open dock: registration, or the account with its views. `closing` plays
+ * The open dock: registration, or the account. `closing` plays
  * its slide back out; the page unmounts it once that has finished.
  */
 export const MapDock = ({
@@ -36,7 +31,7 @@ export const MapDock = ({
   return (
     <DockPanel key={dock.kind} title={t(titleKey(dock))} onClose={onClose} panelRef={panelRef} closing={closing}>
       <Suspense fallback={<DockSkeleton label={t('panel.loading')} />}>
-        {dock.kind === 'register' ? <RegisterPanel /> : <AccountDock view={dock.view} />}
+        {dock.kind === 'register' ? <RegisterPanel /> : <AccountDock />}
       </Suspense>
     </DockPanel>
   )

@@ -47,6 +47,10 @@
     "submitting": "Iesniedz..."
   },
   "submitErrors": {
+    "unauthorized": {
+      "title": "Vispirms piesakieties",
+      "body": "Pieteikumu var iesniegt tikai pieteicies lietotājs. Piesakieties zemāk un iesniedziet vēlreiz. Jūsu ievadītais ir saglabāts."
+    },
     "validation": {
       "title": "Daži lauki nav aizpildīti pareizi",
       "body": "Mēs jūs aizvedām uz soli, kurā jāizlabo. Pēc tam iesniedziet pieteikumu vēlreiz."
@@ -56,8 +60,9 @@
       "body": "No šī tīkla nesen iesniegti vairāki pieteikumi. Lūdzu, mēģiniet vēlreiz pēc stundas. Jūsu ievadītais ir saglabāts."
     },
     "conflict": {
-      "title": "Šāds pieteikums jau ir saņemts",
-      "body": "Ar šo e-pasta adresi jau ir pieteikums vai konts. Ja esat aizmirsis paroli, atjaunojiet to konta lapā."
+      "title": "Šim kontam jau ir organizācija",
+      "body": "Ar šo e-pasta adresi jau ir iesniegts pieteikums vai izveidots organizācijas konts. Atveriet sadaļu Mans konts, vai piesakieties ar citu kontu.",
+      "link": "Atvērt Mans konts"
     },
     "network": {
       "title": "Neizdevās sazināties ar serveri",
@@ -82,8 +87,8 @@
   },
   "success": {
     "title": "Paldies! Pieteikums saņemts.",
-    "body": "Kad administrators to apstiprinās, saņemsiet e-pastu ar saiti paroles izveidei.",
-    "email": "E-pastu nosūtīsim uz {{email}}.",
+    "body": "Kad administrators to apstiprinās, saņemsiet e-pastu. Pēc tam piesakieties ar to pašu kontu, ar kuru iesniedzāt pieteikumu, un pārvaldiet savu lapu sadaļā Mans konts.",
+    "email": "Paziņojumu nosūtīsim uz {{email}}.",
     "spam": "Ja vēstule neparādās dažu dienu laikā, ieskatieties arī mēstuļu mapē.",
     "home": "Uz karti"
   },
@@ -309,9 +314,12 @@
     "publicContacts": "Publiskie kontakti",
     "contactPerson": "Kontaktpersona",
     "accountLegend": "Konts",
-    "accountHint": "Pēc apstiprināšanas ar šo e-pastu pieteiksieties savā kontā, lai labotu lapu un redzētu ziedotāju atzīmes.",
-    "accountEmail": "Pieteikšanās e-pasts",
-    "accountEmailHint": "Uz šo adresi nosūtīsim saiti paroles izveidei.",
+    "accountHint": "Pieteikumu iesniedz tikai pieteicies lietotājs. Pēc apstiprināšanas ar šo pašu kontu pārvaldīsiet organizācijas lapu un redzēsiet ziedotāju atzīmes.",
+    "signInFirst": "Lai iesniegtu pieteikumu, piesakieties zemāk. Jūsu ievadītais paliek saglabāts.",
+    "signInTitle": "Piesakieties, lai iesniegtu",
+    "signedInAs": "Pieteiksieties kā {{email}}",
+    "useAnother": "Lietot citu kontu",
+    "checkingSignIn": "Pārbauda pieteikšanos...",
     "termsBefore": "Esmu iepazinies ar",
     "termsLink": "lietošanas noteikumiem",
     "termsMiddle": "un",
@@ -426,10 +434,6 @@
           }
         }
       },
-      "accountEmail": {
-        "required": "Ierakstiet e-pastu, ar kuru pieteiksieties.",
-        "invalid": "Ievadiet derīgu e-pasta adresi."
-      },
       "acceptTerms": {
         "required": "Lai iesniegtu pieteikumu, jāpiekrīt lietošanas noteikumiem."
       }
@@ -442,6 +446,6 @@
     "loading": "Ielādē iestādes datus…",
     "missingTitle": "Šo profilu nevar pieprasīt",
     "missingBody": "Iestāde nav atrasta, vai tās profilu jau pārvalda cits konts. Varat reģistrēt iestādi no jauna.",
-    "successBody": "Kad administrators pieprasījumu apstiprinās, profils būs jūsu pārziņā, un saņemsiet e-pastu ar saiti paroles izveidei."
+    "successBody": "Kad administrators pieprasījumu apstiprinās, profils būs jūsu pārziņā. Saņemsiet e-pastu, un pēc tam varēsiet pieteikties ar to pašu kontu sadaļā Mans konts."
   }
 }

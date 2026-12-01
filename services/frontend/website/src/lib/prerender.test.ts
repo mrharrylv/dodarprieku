@@ -43,7 +43,7 @@ describe('prerenderPages', () => {
   it('writes each page to <url>/index.html, with no language prefix', () => {
     expect(byKey('lv:/par-projektu').files).toEqual(['par-projektu/index.html'])
     expect(byKey('lv:/legal/privacy').files).toEqual(['legal/privacy/index.html'])
-    expect(byKey('lv:/konts/parole').files).toEqual(['konts/parole/index.html'])
+    expect(byKey('lv:/konts').files).toEqual(['konts/index.html'])
   })
 
   it('writes the home page to the bare root, once', () => {

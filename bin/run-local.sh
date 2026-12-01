@@ -16,7 +16,7 @@
 # sites' dev servers. Override with WEB_PORT=... ADMIN_PORT=... make run.
 #
 # Nothing touches AWS: data lives in memory and is reset on every start, and
-# e-mails (set-password links included) are printed here instead of sent.
+# e-mails (approval and sign-in links included) are printed here instead of sent.
 # Ctrl-C stops all three.
 
 set -euo pipefail
@@ -62,8 +62,8 @@ cat <<MSG
 
   Dod ar prieku, local, with sample data
     map      http://localhost:$WEB_PORT
-    admin    http://localhost:$ADMIN_PORT   admin@example.com / dev-password-123
-    charity  http://localhost:$WEB_PORT/konts   charity@example.com / dev-password-123
+    admin    http://localhost:$ADMIN_PORT   sign in as admin@example.com
+    charity  http://localhost:$WEB_PORT/konts   sign in as charity@example.com
   Ctrl-C stops everything.
 
 MSG

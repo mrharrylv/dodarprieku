@@ -27,7 +27,7 @@ names). Behaviours:
 
 | Path | Origin | Cache |
 | --- | --- | --- |
-| `/api/*` | API Gateway HTTP API -> one Lambda (`services/api`) | disabled, all headers but Host, cookies and query forwarded |
+| `/api/*` | API Gateway HTTP API -> one Lambda (`services/api`) | disabled, all headers but Host (Authorization included), cookies and query forwarded |
 | `/media/*` | media bucket (`<prefix>-dodarprieku-media`), OAC | long (keys are immutable) |
 | `/data/*` | media bucket, OAC | 60 s (the public snapshot) |
 | default | website bucket, OAC, viewer-request function | as the template |
@@ -56,8 +56,7 @@ Single table `<prefix>-dodarprieku-data`, `PK`/`SK` strings, GSI1
 | Charity | `CHARITY#<id>` | `META` | `STATUS#<status>` / `<createdAt>` | status, slug, profile (live, or the application while pending), accountEmail, views (ADD counter), pledges (ADD counter), reasons, timestamps; `source` on an imported one, `claimCharityId` on a claim application, `claimedAt` once a claim merged into it |
 | Pending update | `CHARITY#<id>` | `UPDATE` | `UPDATES` / `<submittedAt>` | proposed profile; replaced by a newer submission |
 | Slug claim | `SLUG#<slug>` | `SLUG` | | conditional put, keeps slugs unique |
-| Account | `ACCOUNT#<email>` | `ACCOUNT` | `ROLE#<role>` / `<email>` | role, charityId, passwordHash (scrypt, N=16384, r=8, p=1, 16-byte salt), sessionVersion |
-| Token | `TOKEN#<sha256(token)>` | `TOKEN` | | purpose `set-password` or `reset`, email, ttl 7 days (reset: 1 hour); single use |
+| Account | `ACCOUNT#<email>` | `ACCOUNT` | `ROLE#<role>` / `<email>` | role (`charity` or `admin`), charityId, `firstSignInAt` (ISO, written once by the first `GET /api/auth/me`). No password: sign-in is Clerk's, and the email is the key. Older rows may still carry `passwordHash` and `sessionVersion`, which are ignored |
 | Pledge | `CHARITY#<id>` | `PLEDGE#<iso>#<rand>` | `PLEDGES` / `<iso>` | PledgeRecord |
 | Pledge per need | `CHARITY#<id>` | `NEEDCOUNT` | | map attribute `byNeed.<key>` ADD |
 | Subscriber | `SUBSCRIBER#<email>` | `SUB` | `SUBSCRIBERS` / `<createdAt>` | name, charityIds (string set), general (the general newsletter; once true it stays true; a record without it is general when it has no charityIds), consentAt, source |
@@ -77,13 +76,23 @@ Single table `<prefix>-dodarprieku-data`, `PK`/`SK` strings, GSI1
    each ticked item gets an optional note ("tikai jauni dvieļi") and an urgent
    flag; custom items can be added. (5) Delivery: in person (address, hours),
    drop-off point, parcel lockers (provider + a searchable locker from
-   `/data/parcel-lockers.json`, several allowed), post. Then the login email,
-   terms, submit. Success screen says the admin will review it.
+   `/data/parcel-lockers.json`, several allowed), post. Then terms and
+   submit. The steps can be browsed signed out, but **submitting needs a
+   signed-in Clerk user** (Google, email code or SMS code): signed out, the
+   review step shows the Clerk sign-in in place (the draft and `?pieprasit=`
+   survive it), then "Pieteiksieties kā <email>" with "Lietot citu kontu".
+   The account email is the user's verified Clerk email, never typed. An
+   email that already has an account here gets 409 and is pointed to "Mans
+   konts". Success screen says the admin will review it, and that after
+   approval the charity signs in with the same account.
 2. **Admin approves** in the portal. The API sets status `approved`, writes
-   the snapshot, and emails the account email from `info@hagroup.lv` with a
-   link `https://<public host>/konts/parole?token=<token>` (7 days).
-3. **Set password**: the page posts the token and a password, the API stores
-   the hash, burns the token and logs the charity in.
+   the snapshot, creates the `ACCOUNT#<email>` record (role `charity`) and
+   emails the account email from `info@hagroup.lv` with a link to
+   `https://<public host>/konts`: sign in there with this same email address
+   (Google, email code or SMS). No token, no expiry.
+3. **First sign-in**: the charity signs in with Clerk under that email;
+   `GET /api/auth/me` finds the account and records `firstSignInAt` once (the
+   admin portal shows it as "Konts aktivizēts").
 4. **Charity account** (`/konts`): views, pledges (total and per need), the
    charity's subscribers count, the pledge list (names only of non-anonymous
    pledgers, never emails), the profile editor (same sections as the wizard,
@@ -122,10 +131,14 @@ Single table `<prefix>-dodarprieku-data`, `PK`/`SK` strings, GSI1
    editable (admin edits publish immediately), approve, reject, suspend
    (hidden from the map), restore, delete (confirm, removes media, pledges,
    account); resend the approval email; subscribers (table, CSV export);
-   pledges (table, filter by charity); list requests (mark done). Admins log in
-   on the admin host. The first admin is created by
-   `make admin-invite EMAIL=...` (invokes the Lambda directly with
-   `{"task":"invite-admin","email":"..."}`; only an IAM principal can do that).
+   pledges (table, filter by charity); list requests (mark done). Admins sign
+   in on the admin host with Clerk (the same sign-in as the public site); the
+   portal lets in only an email whose account has role `admin`, and shows
+   anyone else "Šim kontam nav administratora tiesību" with a sign-out. An
+   admin is created by `make admin-invite EMAIL=...` (invokes the Lambda
+   directly with `{"task":"invite-admin","email":"..."}`; only an IAM principal
+   can do that): it writes the admin account and emails a link to the admin
+   host, where they sign in with that same email.
 9. **Claim an imported profile**: a charity imported from a public register
    (`source` `import:<dataset>`, no account) is `claimable` in the snapshot,
    and its card (small and expanded) offers "Vai šī ir jūsu iestāde?
@@ -133,6 +146,8 @@ Single table `<prefix>-dodarprieku-data`, `PK`/`SK` strings, GSI1
    `/registreties?pieprasit=<slug>`, filled in from the public profile (name,
    legal name, registration number, legal form, address, pin, category,
    public contacts) under the banner "Jūs pieprasāt esošu profilu: <name>".
+   Claiming needs a signed-in Clerk user, exactly as registering does (flow
+   1), and the claimant's email is their verified Clerk email.
    Submitting sends `claimCharityId`; the API checks the target exists, is
    approved, imported and unclaimed, and stores a pending application with
    `claimCharityId`. A claim reserves no slug of its own: it carries the
@@ -151,7 +166,7 @@ Single table `<prefix>-dodarprieku-data`, `PK`/`SK` strings, GSI1
    one, `accountEmail` is set, `source` and `demoNeeds` are removed and
    `claimedAt` set (so a re-import never overwrites it), the claim record
    goes, every other pending claim for it is rejected with a reason
-   email, the usual set-password email goes out and the snapshot is rebuilt;
+   email, the usual approval email (sign in with this email) goes out and the snapshot is rebuilt;
    the button then disappears. The merge is written first, as a conditional
    write that holds only while the charity is still imported and unclaimed
    (two approvals racing for one charity: the second gets 409), and the
@@ -159,20 +174,27 @@ Single table `<prefix>-dodarprieku-data`, `PK`/`SK` strings, GSI1
    and finishes the rest.
 
 Emails (SES, `info@hagroup.lv`, plain text + simple HTML, Latvian): approval
-with set-password link; password reset; update approved; application or update
+(sign in at `/konts` with this same email); admin invite (sign in at the
+admin host with this email); update approved; application or update
 rejected with reason; pledge thank-you (only when an email was given); admin
-notification of each new application and update to `ADMIN_NOTIFY_EMAIL`
-(an SSM parameter, empty = no notification).
+notification of each new application, claim and update to `ADMIN_NOTIFY_EMAIL`
+(an SSM parameter, empty = no notification; set it to `info@hagroup.lv`).
+Sign-in codes (email and SMS) are sent by Clerk, not by the API.
 
 ## API
 
 Base `/api`. JSON in, `ApiResponse<T>` out. Mutating requests need
-`x-dodar-request: 1`. Session: `dodar_session` cookie, HttpOnly, Secure,
-SameSite=Strict, Path=/api, 7 days; an HMAC-SHA256 signed token
-`{email, role, charityId?, v: sessionVersion, exp}`, secret from SSM
-SecureString `/<prefix>/dodarprieku/session-secret`. Rate limits per hashed IP:
-applications 5/hour, uploads 40/hour, pledges 20/hour, subscribe 10/hour,
-login 10/15 min, forgot 5/hour.
+`x-dodar-request: 1`. Session: Clerk. The browser sends
+`Authorization: Bearer <Clerk session token>`; the API verifies it (RS256,
+Clerk's JWKS at `https://<frontend API host>/.well-known/jwks.json`, issuer
+that host, `azp` one of the public and admin origins, not `sts: pending`) and
+reads the custom claim `email` (the user's primary email, normalised). The
+host comes from `CLERK_PUBLISHABLE_KEY`; empty means sign-in is off and only
+the public endpoints work. Role and charity come from `ACCOUNT#<email>`.
+Locally only, with no key, `Authorization: Dev <email>` is accepted; a
+deployed API never accepts it. Rate limits per hashed IP (HMAC key from SSM
+SecureString `/<prefix>/dodarprieku/session-secret`): applications 5/hour,
+uploads 40/hour, pledges 20/hour, subscribe 10/hour.
 
 | Method + path | Auth | Body -> data |
 | --- | --- | --- |
@@ -180,13 +202,9 @@ login 10/15 min, forgot 5/hour.
 | `POST /api/charities/:id/view` | public | -> `{}` |
 | `POST /api/charities/:id/pledges` | public | `PledgeRequest` -> `{ id }` |
 | `POST /api/subscribe` | public | `SubscribeRequest` -> `{}` (idempotent) |
-| `POST /api/applications` | public | `ApplicationRequest` -> `ApplicationResponse`; with `claimCharityId`, a claim (400 `claimCharityId: invalid` unless the target is approved, imported and unclaimed) |
+| `POST /api/applications` | signed in (Clerk) | `ApplicationRequest` -> `ApplicationResponse` (account email = the verified Clerk email; 409 when that email already has an account); with `claimCharityId`, a claim (400 `claimCharityId: invalid` unless the target is approved, imported and unclaimed) |
 | `POST /api/uploads` | public (rate limited) | `UploadRequest` -> `UploadResponse` |
-| `POST /api/auth/login` | public | `LoginRequest` -> `Me` (+cookie) |
-| `POST /api/auth/logout` | any | -> `{}` (clears cookie) |
-| `GET /api/auth/me` | session | -> `Me` |
-| `POST /api/auth/set-password` | token | `SetPasswordRequest` -> `Me` (+cookie) |
-| `POST /api/auth/forgot` | public | `ForgotPasswordRequest` -> `{}` (always, no account enumeration) |
+| `GET /api/auth/me` | signed in (Clerk) | -> `Me` (`role: null` when this email has no account here; sets `firstSignInAt` once) |
 | `GET /api/account` | charity | -> `AccountView` |
 | `PUT /api/account/profile` | charity | `CharityProfile` -> `AccountView` |
 | `GET /api/account/pledges` | charity | -> `PledgeRecord[]` (no emails) |
@@ -224,9 +242,7 @@ canonical, and the sitemap and `llms.txt` list `/` only.
 | `/` | the map, full screen with no site header or footer: a floating top bar (logo, search, category chips), "+ Kļūt par saņēmēju" with "Mans konts" under it top right, and a rail on the left that opens one floating panel at a time (top supporters, newsletter, info) |
 | `/organizacija/:slug` | the map flown to that charity, its card open; expanded with `?vajadzibas=1`, which "Kopēt saiti" adds (it copies the absolute address). The CloudFront function serves the `/organizacija` shell for every slug |
 | `/registreties` | the registration wizard, docked on the right; `?pieprasit=<slug>` claims that imported charity |
-| `/konts` | the account, docked on the right: the login form, then status, stats, pledges, the profile editor with the sponsor wall, the list request and logout |
-| `/konts/parole?token=` | set password (the approval and reset emails link here), in the account panel |
-| `/konts/aizmirsu` | forgot password, in the account panel |
+| `/konts` | the account, docked on the right: the Clerk sign-in (sign-up allowed), then status, stats, pledges, the profile editor with the sponsor wall, the list request and sign-out; a signed-in user with no organisation sees "Jums vēl nav organizācijas" with register and sign-out. The old emailed links `/konts/parole` and `/konts/aizmirsu` land here |
 | `/par-projektu` | the info panel (its three tabs hold everything the old about page said); the address then settles on `/` |
 | `/legal/*` | privacy, cookies, terms, company: pages of their own, in the site's header and footer |
 
@@ -243,13 +259,12 @@ category chips are two dropdown pills (the category one lists the
 categories with icons and counts). When the dock closes it all opens out
 again, animated unless the visitor asked for reduced motion.
 
-"+ Kļūt par saņēmēju" is hidden from anyone logged in (top right and in the
-info panel): an admin never logs in on the public host, and a charity has an
-organisation already. The session cookie is HttpOnly, so a local storage hint
-(`dodarprieku.signed-in`, set whenever a session is seen, cleared on logout or
-a failed check) decides whether to ask `GET /api/auth/me` at all: an anonymous
-visitor sends no request, and a signed-in one has the button hidden from the
-first hydrated paint while the API confirms it.
+"+ Kļūt par saņēmēju" is hidden (top right and in the
+info panel) only when the signed-in person HAS an account (`GET /api/auth/me`
+returns a role): a Clerk user without one may still register. A local storage
+hint (`dodarprieku.signed-in`, meaning "has an account", written from `/me`
+results and cleared on sign-out) hides it from the first hydrated paint while
+the API confirms it.
 
 The wordmark is "dod ar prieku", all lowercase, wherever the name is the
 logo (the floating brand, the header, the admin portal, the favicon and the
@@ -266,9 +281,12 @@ Rīga, LV-1004, info@hagroup.lv) and the legal links.
 MapLibre GL JS with OpenFreeMap vector tiles (`https://tiles.openfreemap.org`,
 free, no key), a light style, centred on Latvia, zoom 6.6, bounded to Latvia
 plus margin. Pins are HTML markers or a symbol layer with the category's icon
-in a coloured round badge; GeoJSON clustering. This is the one third-party
-request of the public site: the privacy and cookie policies say so, and the CSP
-allows exactly that origin (`connect-src`, `img-src`, `worker-src blob:`).
+in a coloured round badge; GeoJSON clustering. The tiles are the map's one
+third-party request; signing in adds Clerk (its frontend API host, Cloudflare
+Turnstile for bot protection, `img.clerk.com`), loaded only where the
+sign-in is shown. The privacy and cookie policies say so, and the CSP allows
+exactly those origins (`connect-src`, `img-src`, `worker-src blob:`; the
+Clerk ones only when `clerk_publishable_key` is set).
 Address search in the wizard uses Nominatim (`https://nominatim.openstreetmap.org`,
 countrycodes=lv), only when the user presses search.
 

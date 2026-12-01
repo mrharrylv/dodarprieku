@@ -2,18 +2,16 @@ import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 
-import { LIMITS } from '@shared/contracts'
-
 import { ErrorText, Fieldset } from '@/components/profile-editor/controls'
 import { useFieldError } from '@/components/profile-editor/useFieldError'
-import { Input } from '@/components/ui/Field'
 import { ROUTES } from '@/config/site'
 import { useLocale } from '@/hooks/useLocale'
 import { localePath } from '@/lib/locale-path'
 import { ProfileSummary } from './ProfileSummary'
+import { ReviewAccount } from './ReviewAccount'
 import type { RegisterWizardState } from './useRegisterWizard'
 
-/** Step 6: the summary, the login email, the terms, and a honeypot only bots fill in. */
+/** Step 6: the summary, who it goes in as, the terms, and a honeypot only bots fill in. */
 export const ReviewStep = ({ wizard }: { wizard: RegisterWizardState }) => {
   const { t } = useTranslation('register')
   const error = useFieldError(wizard.errors)
@@ -26,9 +24,7 @@ export const ReviewStep = ({ wizard }: { wizard: RegisterWizardState }) => {
       <ProfileSummary form={wizard.form} onEdit={wizard.goTo} />
 
       <Fieldset legend={t('review.accountLegend')} hint={t('review.accountHint')}>
-        <Input label={t('review.accountEmail')} type="email" required autoComplete="email" maxLength={LIMITS.email}
-          value={wizard.accountEmail} hint={t('review.accountEmailHint')} error={error('accountEmail')}
-          onChange={(e) => wizard.setAccountEmail(e.target.value)} />
+        <ReviewAccount />
 
         <div>
           <label className="flex min-h-11 cursor-pointer items-start gap-3">

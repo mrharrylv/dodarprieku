@@ -6,7 +6,7 @@ import { DOCK_MOTION_MS } from './dock-motion'
 import { useDockClose } from './useDockClose'
 
 const REGISTER: Dock = { kind: 'register' }
-const ACCOUNT: Dock = { kind: 'account', view: 'main' }
+const ACCOUNT: Dock = { kind: 'account' }
 
 const reducedMotion = (reduce: boolean) =>
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: reduce && query.includes('reduce'), media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }))

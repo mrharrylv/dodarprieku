@@ -17,7 +17,6 @@ export const keys = {
   }),
   slug: (slug: string) => ({ PK: `SLUG#${slug}`, SK: 'SLUG' }),
   account: (email: string) => ({ PK: `ACCOUNT#${email}`, SK: 'ACCOUNT' }),
-  token: (hash: string) => ({ PK: `TOKEN#${hash}`, SK: 'TOKEN' }),
   subscriber: (email: string) => ({ PK: `SUBSCRIBER#${email}`, SK: 'SUB' }),
   rate: (key: string, window: string) => ({ PK: `RATE#${key}`, SK: window }),
 } as const

@@ -22,14 +22,14 @@ describe('media is never deleted while another record uses it', () => {
   it('rejecting an update that borrowed another charity key keeps that file', async () => {
     const { w, admin } = await twoCharities()
     await w.deps.repo.putUpdate({ charityId: 'c1', profile: { ...validProfile(), photos: [KEY_B] }, submittedAt: 'x' })
-    await call(w.app, 'POST', '/admin/charities/c1/update/reject', { cookie: admin, body: { reason: 'Nē' } })
+    await call(w.app, 'POST', '/admin/charities/c1/update/reject', { token: admin, body: { reason: 'Nē' } })
     expect(await w.deps.storage.get(`media/${KEY_B}`)).toBeDefined()
   })
 
   it('deleting a charity that borrowed another key removes only its own files', async () => {
     const { w, admin } = await twoCharities()
     await w.deps.repo.saveCharity({ ...(await w.deps.repo.getCharity('c1'))!, profile: { ...validProfile(), photos: [KEY_A, KEY_B] } })
-    expect(data(await call(w.app, 'DELETE', '/admin/charities/c1', { cookie: admin }))).toEqual({})
+    expect(data(await call(w.app, 'DELETE', '/admin/charities/c1', { token: admin }))).toEqual({})
     expect(await w.deps.storage.get(`media/${KEY_B}`)).toBeDefined()
     expect(await w.deps.storage.get(`media/${KEY_A}`)).toBeUndefined()
   })
@@ -54,8 +54,8 @@ describe('media is never deleted while another record uses it', () => {
     const repo = { ...w.deps.repo, deleteCharity: async () => Promise.reject(new Error('down')) }
     const deps = { ...w.deps, repo }
     const app = createApp(deps)
-    const cookie = await w.login('admin@hagroup.lv')
-    expect(errorOf(await call(app, 'DELETE', '/admin/charities/c1', { cookie })).status).toBe(500)
+    const token = await w.signIn('admin@hagroup.lv')
+    expect(errorOf(await call(app, 'DELETE', '/admin/charities/c1', { token })).status).toBe(500)
     expect(await w.deps.storage.get(`media/${KEY_A}`)).toBeDefined()
     expect(await w.deps.repo.getCharity('c1')).toBeDefined()
   })

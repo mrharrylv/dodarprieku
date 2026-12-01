@@ -160,6 +160,22 @@ page shows another, and that URL is what search engines index.
 | `theme-context.ts` | `type ThemePreference = 'light' \| 'dark' \| 'system'`, `type ResolvedTheme = 'light' \| 'dark'`, `interface ThemeContextValue { preference; resolved; setPreference }`, `ThemeContext`, `THEME_PREFERENCES`, `isThemePreference(value: unknown): value is ThemePreference`, `themePreference(stored: string \| null): ThemePreference` (anything unrecognised is `system`), `resolveTheme(preference: ThemePreference, systemDark: boolean): ResolvedTheme` |
 | `ThemeProvider.tsx` | `ThemeProvider({ children }: { children: ReactNode })` |
 
+#### Sign-in (Clerk)
+
+Components never import `@clerk/react`. They ask `useSiteAuth()` and render
+whatever sign-in UI the active implementation provides, so the prerender and the
+tests need no Clerk at all.
+
+| File | Exports |
+| --- | --- |
+| `site-auth.ts` | `type SiteAuthStatus = 'loading' \| 'signedOut' \| 'signedIn'`, `interface SiteAuth` (status, email, `getToken`, `signOut`, the sign-in slot), `LOADING_AUTH` (what the prerender and the first hydrated frame see), `createSiteAuthStore`, `fixedSiteAuth`, `SiteAuthContext` |
+| `auth/AuthRoot.tsx` | `AuthRoot({ children })`: picks the implementation from `lib/auth-mode.ts` (`clerk` with a key, `dev` on the dev server without one, else `unavailable`). Mounted on the client root only, never in `entry-server.tsx` |
+| `auth/ClerkHost.tsx` | `ClerkHost({ publishableKey, children })`: loads Clerk only once a component calls `useSiteAuth()`, or the has-account hint says a session must be confirmed |
+| `../hooks/useSiteAuth.ts` | `useSiteAuth(): SiteAuth` (asks for Clerk to load), `usePassiveSiteAuth(): SiteAuth` (reads without loading it, for the map chrome) |
+| `../hooks/useHasAccount.ts` | `useHasAccount()`, `setHasAccount`, `resetHasAccount`, `HAS_ACCOUNT_HINT` (= `STORAGE_KEYS.signedIn`): hides "Kļūt par saņēmēju" only for a person who has an organisation account, from the first hydrated paint |
+| `../lib/auth-header.ts` | `setAuthorizationProvider`, `authorizationHeader()`, `bearer(token)`, `devAuthorization(email)`: the `Authorization` value every signed-in API call sends |
+| `../config/env.ts` | `parseClerkPublishableKey`, `hasClerk()`; `ENV.clerkPublishableKey` from `VITE_CLERK_PUBLISHABLE_KEY` |
+
 `ThemeContext` defaults to `undefined` on purpose, so `useTheme` can tell "no
 provider above me" from "provider with a default" and throw a useful error
 instead of silently rendering an unthemed page.

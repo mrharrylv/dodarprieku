@@ -10,14 +10,13 @@
 import { randomUUID } from 'node:crypto'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { createApp } from '../app'
-import { parseCookies } from '../http/cookies'
 import { stripApiPrefix } from '../http/event'
 import type { ApiRequest } from '../http/types'
 import type { Email } from '../mail/types'
 import { loadImportedFile } from './imported-file'
 import { createLocalDeps } from './local'
 import { DEFAULT_DEMO_FRACTION, DEFAULT_DEMO_SEED } from '../domain/demo-needs'
-import { DEV_ADMIN_EMAIL, DEV_CHARITY_EMAIL, DEV_PASSWORD, seedDev } from './seed'
+import { DEV_ADMIN_EMAIL, DEV_CHARITY_EMAIL, seedDev } from './seed'
 
 const PORT = Number(process.env.PORT ?? 8787)
 const MAX_BODY = 4 * 1024 * 1024
@@ -60,7 +59,6 @@ const serveApi = async (req: IncomingMessage, res: ServerResponse, url: URL): Pr
     path: stripApiPrefix(url.pathname),
     query: Object.fromEntries(url.searchParams),
     headers,
-    cookies: parseCookies(headers.cookie ? [headers.cookie] : []),
     body: await readBody(req),
     ip: req.socket.remoteAddress ?? '127.0.0.1',
     requestId: randomUUID(),
@@ -69,7 +67,6 @@ const serveApi = async (req: IncomingMessage, res: ServerResponse, url: URL): Pr
   res.writeHead(result.status, {
     'content-type': 'application/json; charset=utf-8',
     'cache-control': 'no-store',
-    ...(result.cookies ? { 'set-cookie': [...result.cookies] } : {}),
   })
   res.end(JSON.stringify(result.body))
 }
@@ -108,8 +105,13 @@ const demoNeeds = process.env.SEED_DEMO_NEEDS === '1' ? { fraction: DEFAULT_DEMO
 await seedDev(deps, { imported, ...(demoNeeds === undefined ? {} : { demoNeeds }) })
 server.listen(PORT, () => {
   out(`Dod ar prieku API (local) on http://localhost:${PORT}`)
-  out(`  admin:   ${DEV_ADMIN_EMAIL} / ${DEV_PASSWORD}`)
-  out(`  charity: ${DEV_CHARITY_EMAIL} / ${DEV_PASSWORD}`)
+  out(
+    deps.config.clerkFapiHost === ''
+      ? '  sign-in: Dev scheme (no CLERK_PUBLISHABLE_KEY): type any email in the dev sign-in form'
+      : `  sign-in: Clerk (${deps.config.clerkFapiHost}); the seeded accounts below sign in under their emails`,
+  )
+  out(`  admin:   ${DEV_ADMIN_EMAIL}`)
+  out(`  charity: ${DEV_CHARITY_EMAIL}`)
   out(`  imported register charities: ${imported.length}${imported.length === 0 ? ' (SEED_IMPORT=1 adds them)' : ''}`)
   if (demoNeeds !== undefined && imported.length > 0) out('  demo needs: on for a quarter of them (SEED_DEMO_NEEDS=0 leaves them without)')
 })

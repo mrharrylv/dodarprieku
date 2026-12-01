@@ -26,8 +26,6 @@ export const PAGE_META = {
   charity: { ns: 'charity', key: 'meta' },
   register: { ns: 'register', key: 'meta' },
   account: { ns: 'account', key: 'meta' },
-  setPassword: { ns: 'account', key: 'setPassword.meta' },
-  forgotPassword: { ns: 'account', key: 'forgotPassword.meta' },
   about: { ns: 'about', key: 'meta' },
   privacy: { ns: 'legal', key: 'privacy.meta' },
   cookies: { ns: 'legal', key: 'cookies.meta' },

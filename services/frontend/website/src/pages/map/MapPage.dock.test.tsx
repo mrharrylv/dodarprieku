@@ -7,6 +7,7 @@ import { ROUTES } from '@/config/site'
 import { DOCK_QUERY } from '@/components/map/dock/useDockInset'
 import { resetSnapshotCache } from '@/hooks/useSnapshot'
 import { fakeFetch, snapshotFixture } from '@/lib/snapshot.fixtures'
+import { signedOut } from '@/test/auth'
 import { renderWithProviders } from '@/test/render'
 import { MapPage } from './MapPage'
 
@@ -78,24 +79,21 @@ describe('MapPage, the docked panels', () => {
     await waitFor(() => expect(screen.getByRole('link', { name: /Kļūt par saņēmēju/ })).toHaveFocus())
   })
 
-  it('opens the account from its button on the right: the login form, then forgot-password in the same panel', async () => {
+  it('opens the account from its button on the right: signed out, the sign-in in the panel', async () => {
     const user = userEvent.setup()
-    renderAt(ROUTES.home)
+    renderWithProviders(
+      <>
+        <MapPage />
+        <Address />
+      </>,
+      { route: ROUTES.home, auth: signedOut() },
+    )
     await user.click(within(actions()).getByRole('link', { name: 'Mans konts' }))
     const panel = await dock('Mans konts')
-    expect(await within(panel).findByRole('heading', { name: 'Pieteikties' })).toBeInTheDocument()
+    expect(await within(panel).findByTestId('sign-in')).toBeInTheDocument()
+    expect(address()).toBe(ROUTES.account)
     // Its button is covered by the panel it opened: faded out of reach, not announced as the current page.
     expect(actions()).toHaveAttribute('inert')
-
-    await user.click(within(panel).getByRole('link', { name: /Aizmirsāt paroli|Aizmirsu paroli/ }))
-    expect(address()).toBe(ROUTES.forgotPassword)
-    expect(await dock('Aizmirsta parole')).toBeInTheDocument()
-  })
-
-  it('opens set-password from the email link, token and all', async () => {
-    renderAt(`${ROUTES.setPassword}?token=abc123`)
-    const panel = await dock('Paroles iestatīšana')
-    expect(await within(panel).findByRole('button', { name: 'Saglabāt paroli' })).toBeInTheDocument()
   })
 
   it('opens a shared charity at /organizacija/<slug> on the map, and closing its card leaves that address', async () => {

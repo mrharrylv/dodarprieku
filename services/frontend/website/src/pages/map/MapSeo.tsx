@@ -13,8 +13,6 @@ const useTitle = (route: MapRoute, charity: PublicCharity | undefined): string =
   const { t: ta } = useTranslation('account')
   const { t: tab } = useTranslation('about')
   if (route.dock?.kind === 'register') return tr('meta.title')
-  if (route.dock?.view === 'forgot') return ta('forgotPassword.meta.title')
-  if (route.dock?.view === 'set-password') return ta('setPassword.meta.title')
   if (route.dock?.kind === 'account') return ta('meta.title')
   if (route.info) return tab('meta.title')
   if (charity !== undefined) return charity.profile.organization.name

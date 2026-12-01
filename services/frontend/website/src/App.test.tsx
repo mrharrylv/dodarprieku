@@ -51,8 +51,6 @@ describe('routing', () => {
     [charityPath('patversme-ausma'), null],
     [ROUTES.register, lv.map.dock.register],
     [ROUTES.account, lv.map.dock.account],
-    [ROUTES.setPassword, lv.map.dock.setPassword],
-    [ROUTES.forgotPassword, lv.map.dock.forgot],
     [ROUTES.about, lv.map.info.title],
   ])('renders %s as the map, with its panel open', async (route, panel) => {
     renderWithProviders(<App />, { route })

@@ -5,7 +5,7 @@ import { fail, ok } from '../test/fetch'
 import { detail, summary } from '../test/fixtures'
 import { renderApp } from '../test/render'
 
-const pendingDetail = detail({ id: 'p1', status: 'pending', name: 'Patversme Ulubele', passwordSet: false })
+const pendingDetail = detail({ id: 'p1', status: 'pending', name: 'Patversme Ulubele', accountActive: false })
 
 describe('applications', () => {
   it('lists pending applications newest first, with a badge in the sidebar', async () => {
@@ -62,7 +62,7 @@ describe('applications', () => {
     expect(dialog).toHaveTextContent('anna@ulubele.example')
     await user.click(within(dialog).getByRole('button', { name: 'Apstiprināt' }))
     expect(await screen.findByText('Pieteikums apstiprināts.')).toBeInTheDocument()
-    expect(screen.getByText('E-pasts ar paroles saiti nosūtīts.')).toBeInTheDocument()
+    expect(screen.getByText('E-pasts ar aicinājumu pieslēgties nosūtīts.')).toBeInTheDocument()
     expect(await screen.findByText('Jaunu pieteikumu nav.')).toBeInTheDocument()
     expect(calls.filter((c) => c.method === 'POST').map((c) => c.url)).toEqual(['/api/admin/charities/p1/approve'])
   })

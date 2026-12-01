@@ -15,44 +15,37 @@ export interface Links {
 
 const q = encodeURIComponent
 
-export const setPasswordUrl = (l: Links, token: string): string => `${l.publicOrigin}/konts/parole?token=${q(token)}`
-export const resetPasswordUrl = (l: Links, token: string): string =>
-  `${l.publicOrigin}/konts/parole?token=${q(token)}&reset=1`
-export const adminSetPasswordUrl = (l: Links, token: string): string => `${l.adminOrigin}/parole?token=${q(token)}`
-export const adminResetPasswordUrl = (l: Links, token: string): string =>
-  `${l.adminOrigin}/parole?token=${q(token)}&reset=1`
+/** The public site's account page, where a charity signs in. */
+export const accountUrl = (l: Links): string => `${l.publicOrigin}/konts`
+/** The admin portal's start page, where an admin signs in. */
+export const adminHomeUrl = (l: Links): string => `${l.adminOrigin}/`
 export const charityPageUrl = (l: Links, slug: string): string => `${l.publicOrigin}/organizacija/${q(slug)}`
 export const adminReviewUrl = (l: Links, id: string): string => `${l.adminOrigin}/pieteikumi/${q(id)}`
 
-export const approvalEmail = (l: Links, orgName: string, token: string): Message => ({
+/** How to sign in: the account is tied to the address this mail was sent to. */
+const SIGN_IN_HOW =
+  'Pieslēdzieties ar šo pašu e-pasta adresi, uz kuru saņēmāt šo vēstuli: ar Google kontu, ar kodu e-pastā vai ar kodu SMS.'
+
+export const approvalEmail = (l: Links, orgName: string): Message => ({
   subject: 'Jūsu organizācija ir apstiprināta Dod ar prieku kartē',
   blocks: [
     p('Labdien!'),
     p(`Paldies par pieteikumu. Organizācija “${orgName}” ir apstiprināta un tagad redzama Dod ar prieku kartē.`),
-    p('Lai pieslēgtos savam kontam, lūdzu, izveidojiet paroli šajā saitē. Saite ir derīga 7 dienas.'),
-    link(setPasswordUrl(l, token)),
+    p('Savu kontu atradīsiet šajā saitē.'),
+    link(accountUrl(l)),
+    p(SIGN_IN_HOW),
     p('Kontā redzēsiet, cik cilvēku ir apskatījuši jūsu lapu un ko viņi apsolījuši atnest. Tur varēsiet arī atjaunot vajadzību sarakstu.'),
     p(SIGN_OFF),
   ],
 })
 
-export const resetEmail = (url: string): Message => ({
-  subject: 'Paroles atjaunošana Dod ar prieku kontā',
-  blocks: [
-    p('Labdien!'),
-    p('Saņēmām pieprasījumu atjaunot jūsu konta paroli. Jaunu paroli varat izveidot šajā saitē. Saite ir derīga 1 stundu.'),
-    link(url),
-    p('Ja paroli atjaunot nelūdzāt, šo vēstuli varat droši ignorēt. Jūsu pašreizējā parole paliek spēkā.'),
-    p(SIGN_OFF),
-  ],
-})
-
-export const adminInviteEmail = (l: Links, token: string): Message => ({
+export const adminInviteEmail = (l: Links): Message => ({
   subject: 'Uzaicinājums uz Dod ar prieku administrācijas portālu',
   blocks: [
     p('Labdien!'),
-    p('Jums ir izveidots Dod ar prieku administratora konts. Lūdzu, izveidojiet paroli šajā saitē. Saite ir derīga 7 dienas.'),
-    link(adminSetPasswordUrl(l, token)),
+    p('Jums ir izveidots Dod ar prieku administratora konts. Administrācijas portāls ir šajā saitē.'),
+    link(adminHomeUrl(l)),
+    p(SIGN_IN_HOW),
     p(SIGN_OFF),
   ],
 })
