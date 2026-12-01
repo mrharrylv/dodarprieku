@@ -69,7 +69,7 @@ export const approveClaim = async (ctx: Ctx, claim: CharityRecord, targetId: str
   if (!resumed && !(await repo.saveClaimMerge(merged))) throw conflict()
   if (!account) {
     await repo.putAccount({
-      email: claim.accountEmail, role: 'charity', charityId: target.id, sessionVersion: 0, createdAt: now, updatedAt: now,
+      email: claim.accountEmail, role: 'charity', charityId: target.id, createdAt: now, updatedAt: now,
     })
   }
   // A claim never holds a slug of its own (it carries the target's), so none is released.

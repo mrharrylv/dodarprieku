@@ -62,7 +62,7 @@ describe('sections', () => {
     expect(sectionOf('needs.3.note')).toBe('needs')
     expect(sectionOf('delivery')).toBe('delivery')
     expect(sectionOf('sponsors.0.url')).toBe('sponsors')
-    expect(sectionOf('accountEmail')).toBeUndefined()
+    expect(sectionOf('acceptTerms')).toBeUndefined()
     expect(sectionOf('organizationX')).toBeUndefined()
   })
 

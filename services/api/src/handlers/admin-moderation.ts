@@ -20,7 +20,7 @@ export const approveCharity: Handler = async (ctx) => {
   if (existing && (existing.role !== 'charity' || existing.charityId !== c.id)) throw conflict()
   if (!existing && c.accountEmail !== '') {
     const account: AccountRecord = {
-      email: c.accountEmail, role: 'charity', charityId: c.id, sessionVersion: 0, createdAt: now, updatedAt: now,
+      email: c.accountEmail, role: 'charity', charityId: c.id, createdAt: now, updatedAt: now,
     }
     await repo.putAccount(account)
   }

@@ -1,8 +1,17 @@
 /**
- * The registration draft, kept in session storage so a reload or a slip of the
- * back button does not lose twenty minutes of typing. It lives only for the
- * tab's session and is cleared on a successful submit. Photos are stored as
- * their uploaded media keys, never as image data.
+ * The registration draft, kept in session storage so a reload, a slip of the
+ * back button or signing in with Google (a redirect away and back) does not
+ * lose twenty minutes of typing. It lives only for the tab's session and is
+ * cleared on a successful submit. Photos are stored as their uploaded media
+ * keys, never as image data.
+ *
+ * The one storage key holds a list of drafts, one per registration: an
+ * ordinary one (no `claimId`) and one per claimed charity. A claim's draft
+ * carries the id of the charity it claims and is only ever read back for that
+ * claim, and writing or clearing one never touches another, so opening a
+ * claim link does not throw away an unfinished registration. A single draft
+ * stored by an older page is read as a list of one. Drafts written before
+ * sign-in moved to Clerk also carry the old `accountEmail`, which is ignored.
  *
  * What comes back is untrusted (an older version of the page, a hand edit),
  * so it is checked field by field before it is used.
@@ -17,7 +26,8 @@ export interface RegisterDraft {
   readonly version: 1
   readonly step: number
   readonly form: ProfileForm
-  readonly accountEmail: string
+  /** The imported charity this draft claims; absent for a new registration. */
+  readonly claimId?: string
 }
 
 type Obj = Record<string, unknown>
@@ -60,7 +70,7 @@ export const isRegisterDraft = (v: unknown): v is RegisterDraft =>
   typeof v.step === 'number' &&
   Number.isInteger(v.step) &&
   v.step >= 0 &&
-  typeof v.accountEmail === 'string' &&
+  (v.claimId === undefined || (typeof v.claimId === 'string' && v.claimId !== '')) &&
   isProfileForm(v.form)
 
 const store = (): Storage | null => {
@@ -71,7 +81,7 @@ const store = (): Storage | null => {
   }
 }
 
-export const readDraft = (): RegisterDraft | null => {
+const readAll = (): readonly RegisterDraft[] => {
   const raw = (() => {
     try {
       return store()?.getItem(STORAGE_KEYS.registerDraft) ?? null
@@ -79,28 +89,53 @@ export const readDraft = (): RegisterDraft | null => {
       return null
     }
   })()
-  if (raw === null) return null
+  if (raw === null) return []
   try {
     const parsed: unknown = JSON.parse(raw)
-    return isRegisterDraft(parsed) ? parsed : null
+    if (isRegisterDraft(parsed)) return [parsed]
+    if (isObj(parsed) && parsed.version === 1 && Array.isArray(parsed.drafts)) return parsed.drafts.filter(isRegisterDraft)
+    return []
   } catch {
-    return null
+    return []
   }
 }
 
-/** Returns whether it was stored; a full or blocked storage just means no draft. */
+/** Replaces the stored list; an empty one removes the key. Returns whether it was stored. */
+const writeAll = (drafts: readonly RegisterDraft[]): boolean => {
+  const target = store()
+  if (target === null) return false
+  if (drafts.length === 0) {
+    target.removeItem(STORAGE_KEYS.registerDraft)
+    return true
+  }
+  target.setItem(STORAGE_KEYS.registerDraft, JSON.stringify({ version: 1, drafts }))
+  return true
+}
+
+const othersThan = (drafts: readonly RegisterDraft[], claimId: string | undefined): readonly RegisterDraft[] =>
+  drafts.filter((d) => d.claimId !== claimId)
+
+/** The draft for this registration (`claimId`: the claim's charity, or none), or `null`. */
+export const readDraft = (claimId?: string): RegisterDraft | null => {
+  const found = readAll().find((d) => d.claimId === claimId)
+  if (found === undefined) return null
+  const { version, step, form } = found
+  return claimId === undefined ? { version, step, form } : { version, step, form, claimId }
+}
+
+/** Stores this draft in place of its own registration's, leaving every other. Returns whether it was stored; a full or blocked storage just means no draft. */
 export const writeDraft = (draft: RegisterDraft): boolean => {
   try {
-    store()?.setItem(STORAGE_KEYS.registerDraft, JSON.stringify(draft))
-    return store() !== null
+    return writeAll([...othersThan(readAll(), draft.claimId), draft])
   } catch {
     return false
   }
 }
 
-export const clearDraft = (): void => {
+/** Removes this registration's draft (`claimId`, or the ordinary one), leaving every other. */
+export const clearDraft = (claimId?: string): void => {
   try {
-    store()?.removeItem(STORAGE_KEYS.registerDraft)
+    writeAll(othersThan(readAll(), claimId))
   } catch (err) {
     // The draft is unreachable either way, which is the state wanted.
     console.warn('[register] could not clear the draft', err)

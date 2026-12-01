@@ -9,9 +9,6 @@ export const RATE_LIMITS = {
   uploads: { limit: 40, windowMs: HOUR },
   pledges: { limit: 20, windowMs: HOUR },
   subscribe: { limit: 10, windowMs: HOUR },
-  login: { limit: 10, windowMs: 15 * MINUTE },
-  forgot: { limit: 5, windowMs: HOUR },
-  'set-password': { limit: 10, windowMs: 15 * MINUTE },
 } as const
 
 export type RateScope = keyof typeof RATE_LIMITS

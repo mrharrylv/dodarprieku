@@ -1,16 +1,15 @@
 import { DeleteCommand, GetCommand, PutCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb'
 import type { SubscriberRecord } from '../../../../shared/src/contracts'
-import type { AccountRecord, Repository, TokenRecord } from '../types'
+import type { Role } from '../../../../shared/src/contracts'
+import type { AccountRecord, Repository } from '../types'
 import { queryAll, type Db, type Item } from './client'
-import { GSI1, charityPk, gsi, keys, stripKeys } from './keys'
+import { GSI1, charityPk, gsi, keys } from './keys'
 
 type PeopleRepo = Pick<
   Repository,
   | 'getAccount'
   | 'putAccount'
   | 'deleteAccount'
-  | 'putToken'
-  | 'consumeToken'
   | 'upsertSubscriber'
   | 'listSubscribers'
   | 'countCharitySubscribers'
@@ -76,10 +75,23 @@ const subscriberUpdate = (table: string, input: SubscriberInput, general: boolea
   }
 }
 
+/**
+ * Only the fields an account has today: rows written before Clerk still carry
+ * passwordHash and sessionVersion, which are dropped here, never read.
+ */
+export const toAccount = (item: Item): AccountRecord => ({
+  email: String(item.email),
+  role: item.role as Role,
+  ...(typeof item.charityId === 'string' ? { charityId: item.charityId } : {}),
+  ...(typeof item.firstSignInAt === 'string' ? { firstSignInAt: item.firstSignInAt } : {}),
+  createdAt: String(item.createdAt),
+  updatedAt: String(item.updatedAt),
+})
+
 export const peopleRepo = (db: Db): PeopleRepo => ({
   getAccount: async (email) => {
     const res = await db.client.send(new GetCommand({ TableName: db.table, Key: keys.account(email) }))
-    return res.Item ? (stripKeys(res.Item) as unknown as AccountRecord) : undefined
+    return res.Item ? toAccount(res.Item) : undefined
   },
 
   putAccount: async (a) => {
@@ -93,19 +105,6 @@ export const peopleRepo = (db: Db): PeopleRepo => ({
 
   deleteAccount: async (email) => {
     await db.client.send(new DeleteCommand({ TableName: db.table, Key: keys.account(email) }))
-  },
-
-  putToken: async (t) => {
-    await db.client.send(
-      new PutCommand({ TableName: db.table, Item: { ...keys.token(t.hash), type: 'token', ...t, ttl: t.expiresAt } }),
-    )
-  },
-
-  consumeToken: async (hash) => {
-    const res = await db.client.send(
-      new DeleteCommand({ TableName: db.table, Key: keys.token(hash), ReturnValues: 'ALL_OLD' }),
-    )
-    return res.Attributes ? (stripKeys(res.Attributes) as unknown as TokenRecord) : undefined
   },
 
   upsertSubscriber: async (input) => {

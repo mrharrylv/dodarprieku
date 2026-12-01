@@ -13,7 +13,7 @@ import { categoryLabel, formatDate, formatNumber } from '../lib/format'
 import { charityPath } from '../paths'
 
 const STATUS_OPTIONS = ['all', 'pending', 'approved', 'rejected', 'suspended', 'update'] as const
-const COLUMNS: readonly SortKey[] = ['name', 'category', 'city', 'status', 'views', 'pledges', 'passwordSet', 'updatedAt']
+const COLUMNS: readonly SortKey[] = ['name', 'category', 'city', 'status', 'views', 'pledges', 'accountActive', 'updatedAt']
 
 const SortHeader = ({ col, q, onSort }: { readonly col: SortKey; readonly q: TableQuery; readonly onSort: (k: SortKey) => void }) => {
   const active = q.sort === col
@@ -50,7 +50,7 @@ const Row = ({ c }: { readonly c: AdminCharitySummary }) => (
     </td>
     <td className="px-3 py-2 text-right tabular-nums">{formatNumber(c.views)}</td>
     <td className="px-3 py-2 text-right tabular-nums">{formatNumber(c.pledges)}</td>
-    <td className="px-3 py-2">{c.passwordSet ? lv.charities.passwordYes : lv.charities.passwordNo}</td>
+    <td className="px-3 py-2">{c.accountActive ? lv.charities.accountActiveYes : lv.charities.accountActiveNo}</td>
     <td className="px-3 py-2 whitespace-nowrap">{formatDate(c.updatedAt)}</td>
   </tr>
 )

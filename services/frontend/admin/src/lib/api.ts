@@ -1,8 +1,10 @@
 /**
  * The typed client over the shared contracts. Every call resolves to the
  * envelope's `data` or throws an ApiError whose `code` the UI maps to copy
- * (errors.ts). Mutations carry the CSRF header; a 401 on anything but the
- * login and session probe tells the auth context the session has expired.
+ * (errors.ts). Every call carries the Authorization header the session
+ * provides (a Clerk Bearer token, or `Dev <email>` in local development);
+ * mutations also carry the CSRF header. A 401 on anything but the session
+ * probe tells the auth context the session has expired.
  */
 import {
   CSRF_HEADER,
@@ -13,10 +15,8 @@ import {
   type CharityProfile,
   type CharityStatus,
   type ListRequestRecord,
-  type LoginRequest,
   type Me,
   type PledgeRecord,
-  type SetPasswordRequest,
   type SubscriberRecord,
   type SubscriberScope,
   type UploadRequest,
@@ -50,12 +50,12 @@ export type Method = 'GET' | 'POST' | 'PUT' | 'DELETE'
 
 export const REQUEST_TIMEOUT_MS = 20_000
 const API_BASE = '/api'
-/** A 401 here means "not logged in", not "your session just expired". */
-const SESSION_PROBES = new Set(['/auth/login', '/auth/me', '/auth/set-password'])
+/** A 401 here means "not signed in", not "your session just expired". */
+const SESSION_PROBES = new Set(['/auth/me'])
 
 const ERROR_CODES: readonly ApiErrorCode[] = [
   'bad_request', 'validation', 'unauthorized', 'forbidden', 'not_found',
-  'conflict', 'rate_limited', 'token_invalid', 'too_large', 'server',
+  'conflict', 'rate_limited', 'too_large', 'server',
 ]
 
 /** When the body is not our envelope (a gateway page, an empty 502). */
@@ -86,26 +86,47 @@ export const interpret = <T>(status: number, body: unknown): T => {
   throw new ApiError(status >= 200 && status < 300 ? 'server' : codeForStatus(status), status)
 }
 
+/** The whole Authorization header value, or undefined when signed out. */
+export type AuthorizationProvider = () => Promise<string | undefined>
+
 export interface ClientOptions {
   readonly fetchImpl?: typeof fetch
   readonly timeoutMs?: number
   readonly onUnauthorized?: () => void
+  readonly authorization?: AuthorizationProvider
 }
 
 export interface Client {
   request<T>(method: Method, path: string, body?: unknown): Promise<T>
   setUnauthorizedHandler(handler: (() => void) | undefined): void
+  setAuthorization(provider: AuthorizationProvider | undefined): void
+}
+
+/** A provider that fails sends the call without a header: the API answers 401. */
+const readAuthorization = async (provider: AuthorizationProvider | undefined): Promise<string | undefined> => {
+  if (!provider) return undefined
+  try {
+    return await provider()
+  } catch (error) {
+    console.warn('[api] could not read the session token', error)
+    return undefined
+  }
 }
 
 export const createClient = (options: ClientOptions = {}): Client => {
   let onUnauthorized = options.onUnauthorized
+  let authorization = options.authorization
   const timeoutMs = options.timeoutMs ?? REQUEST_TIMEOUT_MS
 
   const request = async <T>(method: Method, path: string, body?: unknown): Promise<T> => {
     const doFetch = options.fetchImpl ?? globalThis.fetch
-    const headers: Record<string, string> = { accept: 'application/json' }
-    if (method !== 'GET') headers[CSRF_HEADER] = CSRF_VALUE
-    if (body !== undefined) headers['content-type'] = 'application/json'
+    const token = await readAuthorization(authorization)
+    const headers: Readonly<Record<string, string>> = {
+      accept: 'application/json',
+      ...(token ? { authorization: token } : {}),
+      ...(method === 'GET' ? {} : { [CSRF_HEADER]: CSRF_VALUE }),
+      ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+    }
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), timeoutMs)
     let response: Response
@@ -137,6 +158,9 @@ export const createClient = (options: ClientOptions = {}): Client => {
     setUnauthorizedHandler: (handler) => {
       onUnauthorized = handler
     },
+    setAuthorization: (provider) => {
+      authorization = provider
+    },
   }
 }
 
@@ -149,9 +173,6 @@ const query = (params: Readonly<Record<string, string | undefined>>): string => 
 /** Every endpoint the portal calls, typed by the shared contracts. */
 export const endpoints = (c: Client) => ({
   me: () => c.request<Me>('GET', '/auth/me'),
-  login: (body: LoginRequest) => c.request<Me>('POST', '/auth/login', body),
-  logout: () => c.request<Record<string, never>>('POST', '/auth/logout'),
-  setPassword: (body: SetPasswordRequest) => c.request<Me>('POST', '/auth/set-password', body),
 
   charities: (status?: CharityStatus) => c.request<AdminCharitySummary[]>('GET', `/admin/charities${query({ status })}`),
   charity: (id: string) => c.request<AdminCharityDetail>('GET', `/admin/charities/${enc(id)}`),

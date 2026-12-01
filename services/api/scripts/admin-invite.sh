@@ -5,7 +5,8 @@
 #
 #   scripts/admin-invite.sh <function-name> <email>
 #
-# The admin receives a 7-day link to https://admin.<host>/parole?token=...
+# The account record gives the role; the admin receives a link to
+# https://admin.<host>/ and signs in there with Clerk under this same email.
 set -euo pipefail
 
 if [[ $# -ne 2 ]]; then

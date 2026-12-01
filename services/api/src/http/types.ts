@@ -10,7 +10,6 @@ export interface ApiRequest {
   readonly query: Readonly<Record<string, string>>
   /** Lower-cased header names. */
   readonly headers: Readonly<Record<string, string>>
-  readonly cookies: Readonly<Record<string, string>>
   readonly body: string
   readonly ip: string
   readonly requestId: string
@@ -19,7 +18,6 @@ export interface ApiRequest {
 export interface ApiResult {
   readonly status: number
   readonly body: unknown
-  readonly cookies?: readonly string[]
 }
 
 export interface ErrorShape {

@@ -159,26 +159,27 @@ describe('slugs and updates', () => {
   })
 })
 
-describe('accounts, tokens, subscribers', () => {
+describe('accounts, subscribers', () => {
   it('keys accounts by email with a role index', async () => {
     ddb.on(PutCommand).resolves({})
-    await repo.putAccount({ email: 'a@b.lv', role: 'admin', sessionVersion: 0, createdAt: 't', updatedAt: 't' })
+    await repo.putAccount({ email: 'a@b.lv', role: 'admin', createdAt: 't', updatedAt: 't' })
     expect(ddb.commandCalls(PutCommand)[0]!.args[0].input.Item).toMatchObject({ PK: 'ACCOUNT#a@b.lv', SK: 'ACCOUNT', GSI1PK: 'ROLE#admin', GSI1SK: 'a@b.lv' })
-    ddb.on(GetCommand).resolvesOnce({ Item: { PK: 'ACCOUNT#a@b.lv', SK: 'ACCOUNT', email: 'a@b.lv' } }).resolvesOnce({})
-    expect(await repo.getAccount('a@b.lv')).toEqual({ email: 'a@b.lv' })
+    ddb.on(GetCommand).resolvesOnce({ Item: { PK: 'ACCOUNT#a@b.lv', SK: 'ACCOUNT', email: 'a@b.lv', role: 'admin', createdAt: 't', updatedAt: 'u' } }).resolvesOnce({})
+    expect(await repo.getAccount('a@b.lv')).toEqual({ email: 'a@b.lv', role: 'admin', createdAt: 't', updatedAt: 'u' })
     expect(await repo.getAccount('x@b.lv')).toBeUndefined()
     ddb.on(DeleteCommand).resolves({})
     await repo.deleteAccount('a@b.lv')
   })
 
-  it('stores tokens by hash with ttl and consumes them atomically', async () => {
-    ddb.on(PutCommand).resolves({})
-    await repo.putToken({ hash: 'h', purpose: 'reset', email: 'a@b.lv', expiresAt: 100 })
-    expect(ddb.commandCalls(PutCommand)[0]!.args[0].input.Item).toMatchObject({ PK: 'TOKEN#h', SK: 'TOKEN', ttl: 100 })
-    ddb.on(DeleteCommand).resolvesOnce({ Attributes: { PK: 'TOKEN#h', SK: 'TOKEN', ttl: 100, hash: 'h', expiresAt: 100 } }).resolvesOnce({})
-    expect(await repo.consumeToken('h')).toEqual({ hash: 'h', expiresAt: 100 })
-    expect(await repo.consumeToken('h')).toBeUndefined()
-    expect(ddb.commandCalls(DeleteCommand)[0]!.args[0].input.ReturnValues).toBe('ALL_OLD')
+  it('reads an account written before Clerk without its password fields, and keeps firstSignInAt', async () => {
+    const legacy = {
+      PK: 'ACCOUNT#a@b.lv', SK: 'ACCOUNT', GSI1PK: 'ROLE#charity', GSI1SK: 'a@b.lv', type: 'account',
+      email: 'a@b.lv', role: 'charity', charityId: 'c1', passwordHash: 'scrypt$...', sessionVersion: 4,
+      createdAt: 't', updatedAt: 'u',
+    }
+    ddb.on(GetCommand).resolvesOnce({ Item: legacy }).resolvesOnce({ Item: { ...legacy, firstSignInAt: 'f' } })
+    expect(await repo.getAccount('a@b.lv')).toEqual({ email: 'a@b.lv', role: 'charity', charityId: 'c1', createdAt: 't', updatedAt: 'u' })
+    expect(await repo.getAccount('a@b.lv')).toMatchObject({ firstSignInAt: 'f' })
   })
 
   it('upserts subscribers with a string set and a charity link', async () => {

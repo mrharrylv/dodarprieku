@@ -68,7 +68,7 @@ describe('viewer-request: a page at its own address', () => {
   it.each([
     ['/', '/index.html'],
     ['/par-projektu', '/par-projektu/index.html'],
-    ['/konts/parole', '/konts/parole/index.html'],
+    ['/konts', '/konts/index.html'],
     ['/legal/privacy', '/legal/privacy/index.html'],
     ['/no-such-page', '/no-such-page/index.html'],
   ])('points the page %s at its file %s', (uri, file) => {
@@ -126,7 +126,7 @@ describe('viewer-request: every other spelling is a 301 to the one address', () 
     ['/par-projektu/', '/par-projektu'],
     ['/par-projektu//', '/par-projektu'],
     ['/par-projektu/index.html', '/par-projektu'],
-    ['/konts/parole/index.html', '/konts/parole'],
+    ['/legal/privacy/index.html', '/legal/privacy'],
     ['/index.html', '/'],
     ['//', '/'],
     ['//index.html', '/'],
@@ -164,6 +164,36 @@ describe('viewer-request: every other spelling is a 301 to the one address', () 
     for (const uri of ['/', '/par-projektu', '/og-image.png', `/${NOT_FOUND_FILE}`, '/no-such-page']) {
       expect(redirect(uri), uri).toBeNull()
     }
+  })
+})
+
+describe('viewer-request: the retired password pages', () => {
+  // Sign-in moved to Clerk (2026-12): no passwords, so no set-password or
+  // forgot-password page. Emails already sent still link to them.
+  it.each([
+    '/konts/parole',
+    '/konts/aizmirsu',
+    '/konts/parole/',
+    '/konts/parole/index.html',
+    '//konts//aizmirsu',
+  ])('sends %s to the account panel in one step', (uri) => {
+    expect(redirect(uri)).toBe('/konts')
+  })
+
+  it('drops the old link\'s token rather than carry it into a Location', () => {
+    expect(redirect('/konts/parole', { token: { value: 'abc123' } })).toBe('/konts')
+  })
+
+  it('leaves the account page itself, and a page that only starts the same, alone', () => {
+    expect(redirect('/konts')).toBeNull()
+    expect(redirect('/konts/paroles')).toBeNull()
+    expect(rewrite('/konts/paroles')).toBe('/konts/paroles/index.html')
+  })
+
+  it('no longer prerenders either page', () => {
+    const urls = prerenderPages().map((page) => page.url)
+    expect(urls).not.toContain('/konts/parole')
+    expect(urls).not.toContain('/konts/aizmirsu')
   })
 })
 

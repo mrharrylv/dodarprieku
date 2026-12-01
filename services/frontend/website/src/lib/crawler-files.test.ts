@@ -88,8 +88,8 @@ describe('crawlerFiles', () => {
     const { title, description } = resources.lv.about.meta
     expect(about?.title).toBe(title)
     expect(about?.note).toBe(isPlaceholderCopy(description) ? undefined : description)
-    const setPassword = links.find((link) => link.url === `${SITE_URL}${ROUTES.setPassword}`)
-    expect(setPassword?.title).toBe(resources.lv.account.setPassword.meta.title)
+    const account = links.find((link) => link.url === `${SITE_URL}${ROUTES.account}`)
+    expect(account?.title).toBe(resources.lv.account.meta.title)
   })
 
   it('publishes no placeholder contact or company detail', () => {

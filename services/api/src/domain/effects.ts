@@ -12,7 +12,7 @@ import { errorFields, maskEmail, type Logger } from '../log'
 import type { Message } from '../mail/render'
 import { render } from '../mail/render'
 import { CACHE_SNAPSHOT, SNAPSHOT_OBJECT_KEY, mediaObjectKey } from '../storage/types'
-import { hashIp } from '../auth/tokens'
+import { hashIp } from '../auth/ip-hash'
 import { checkRateLimit, type RateScope } from './ratelimit'
 import { buildSnapshot } from './snapshot'
 
@@ -122,7 +122,7 @@ export const removeMedia = async (
 }
 
 export const enforceRateLimit = async (ctx: Ctx, scope: RateScope): Promise<void> => {
-  const ipHash = hashIp(ctx.req.ip, ctx.deps.secrets.sessionSecret)
+  const ipHash = hashIp(ctx.req.ip, ctx.deps.secrets.ipHashKey)
   const allowed = await checkRateLimit(ctx.deps.repo, scope, ipHash, ctx.deps.now())
   if (!allowed) {
     ctx.log.warn('rate limited', { scope })

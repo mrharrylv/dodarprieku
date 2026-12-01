@@ -70,7 +70,7 @@ export const createApp = (deps: Deps, routes: readonly Route<RouteDef>[] = ROUTE
     const status = result.status ?? 200
     log.info('request', { status, ms: Date.now() - started })
     const body: ApiResponse<unknown> = { ok: true, data: result.data }
-    return { status, body, ...(result.cookies ? { cookies: result.cookies } : {}) }
+    return { status, body }
   } catch (err) {
     if (err instanceof ApiError) {
       log.info('request', { status: err.status, error: err.code, ms: Date.now() - started })

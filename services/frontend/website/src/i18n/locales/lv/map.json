@@ -125,9 +125,7 @@
   },
   "dock": {
     "register": "Kļūt par saņēmēju",
-    "account": "Mans konts",
-    "forgot": "Aizmirsta parole",
-    "setPassword": "Paroles iestatīšana"
+    "account": "Mans konts"
   },
   "claim": {
     "question": "Vai šī ir jūsu iestāde?",

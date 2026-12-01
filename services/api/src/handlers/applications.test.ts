@@ -4,16 +4,18 @@ import { call, data, errorOf, putAccount, putCharity, validProfile, world } from
 
 const application = (over: Record<string, unknown> = {}) => ({
   profile: validProfile(),
-  accountEmail: 'Owner@Kepa.Example.com',
   acceptTerms: true,
   ...over,
 })
+
+/** Signed in with Clerk as this email (any case: the verifier normalises it). */
+const OWNER = 'Owner@Kepa.Example.com'
 
 describe('POST /applications', () => {
   it('stores a pending charity with a unique slug and notifies the admin', async () => {
     const w = world()
     await putCharity(w.deps, { id: 'old', slug: 'dzivnieku-patversme-kepa' })
-    const { id } = data(await call(w.app, 'POST', '/applications', { body: application() }))
+    const { id } = data(await call(w.app, 'POST', '/applications', { body: application(), token: OWNER }))
     const c = await w.deps.repo.getCharity(id)
     expect(c).toMatchObject({ status: 'pending', slug: 'dzivnieku-patversme-kepa-2', accountEmail: 'owner@kepa.example.com', views: 0 })
     const [mail] = w.deps.mailer.sent()
@@ -24,7 +26,7 @@ describe('POST /applications', () => {
 
   it('sends no notification when none is configured', async () => {
     const w = world({ notify: false })
-    data(await call(w.app, 'POST', '/applications', { body: application() }))
+    data(await call(w.app, 'POST', '/applications', { body: application(), token: OWNER }))
     expect(w.deps.mailer.sent()).toHaveLength(0)
   })
 
@@ -32,6 +34,7 @@ describe('POST /applications', () => {
     const w = world()
     const res = await call(w.app, 'POST', '/applications', {
       body: application({ acceptTerms: false, profile: { ...validProfile(), description: '' } }),
+      token: OWNER,
     })
     expect(errorOf(res)).toEqual({
       status: 400, error: 'validation', fields: { acceptTerms: 'required', 'profile.description': 'required' },
@@ -41,19 +44,36 @@ describe('POST /applications', () => {
   it('refuses an email that already has an account', async () => {
     const w = world()
     await putAccount(w.deps, { email: 'owner@kepa.example.com', role: 'charity', charityId: 'x' })
-    expect(errorOf(await call(w.app, 'POST', '/applications', { body: application() }))).toEqual({ status: 409, error: 'conflict' })
+    expect(errorOf(await call(w.app, 'POST', '/applications', { body: application(), token: OWNER }))).toEqual({ status: 409, error: 'conflict' })
+    expect(await w.deps.repo.listCharities()).toHaveLength(0)
+  })
+
+  it('needs a sign-in: no token or an invalid one is 401, and nothing is stored', async () => {
+    const w = world()
+    expect(errorOf(await call(w.app, 'POST', '/applications', { body: application() }))).toEqual({ status: 401, error: 'unauthorized' })
+    const bad = await call(w.app, 'POST', '/applications', { body: application(), headers: { authorization: 'Bearer not-an-email' } })
+    expect(errorOf(bad).status).toBe(401)
+    expect(await w.deps.repo.listCharities()).toHaveLength(0)
+    expect(w.deps.mailer.sent()).toEqual([])
+  })
+
+  it('takes the account email from the session, never from the body', async () => {
+    const w = world()
+    const body = application({ accountEmail: 'someone-else@b.lv' })
+    const { id } = data(await call(w.app, 'POST', '/applications', { body, token: 'me@kepa.lv' }))
+    expect((await w.deps.repo.getCharity(id))?.accountEmail).toBe('me@kepa.lv')
   })
 
   it('drops honeypot submissions', async () => {
     const w = world()
-    data(await call(w.app, 'POST', '/applications', { body: application({ website: 'http://spam' }) }))
+    data(await call(w.app, 'POST', '/applications', { body: application({ website: 'http://spam' }), token: OWNER }))
     expect(await w.deps.repo.listCharities()).toHaveLength(0)
   })
 
   it('rate limits 5 per hour', async () => {
     const w = world()
-    for (let i = 0; i < 5; i += 1) await call(w.app, 'POST', '/applications', { body: {} })
-    expect(errorOf(await call(w.app, 'POST', '/applications', { body: application() })).status).toBe(429)
+    for (let i = 0; i < 5; i += 1) await call(w.app, 'POST', '/applications', { body: {}, token: OWNER })
+    expect(errorOf(await call(w.app, 'POST', '/applications', { body: application(), token: OWNER })).status).toBe(429)
   })
 })
 

@@ -2,115 +2,84 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { fail, ok } from '../test/fetch'
-import { ADMIN } from '../test/fixtures'
 import { renderApp } from '../test/render'
+import { FAKE_TOKEN } from '../test/session'
 
-const anonymous = { 'GET /api/auth/me': () => fail(401, 'unauthorized') }
+const signedOut = { status: 'signedOut' } as const
 
-const fillLogin = async (email: string, password: string) => {
-  const user = userEvent.setup()
-  await user.type(await screen.findByLabelText('E-pasts'), email)
-  await user.type(screen.getByLabelText('Parole'), password)
-  await user.click(screen.getByRole('button', { name: 'Pieslēgties' }))
-  return user
-}
-
-describe('login', () => {
-  it('sends a logged-out visitor to the login page', async () => {
-    renderApp('/organizacijas', anonymous)
+describe('sign-in', () => {
+  it('sends a signed-out visitor to the login page with the sign-in, keeping where they were going', async () => {
+    const { calls } = renderApp('/organizacijas', {}, signedOut)
     expect(await screen.findByRole('heading', { name: 'Pieslēgties' })).toBeInTheDocument()
+    expect(screen.getByTestId('sign-in')).toHaveAttribute('data-redirect', '/organizacijas')
+    expect(calls.some((c) => c.url === '/api/auth/me')).toBe(false)
   })
 
-  it('asks for both fields before calling the API', async () => {
-    const { calls } = renderApp('/pieslegties', anonymous)
-    const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: 'Pieslēgties' }))
-    expect(screen.getByRole('alert')).toHaveTextContent('Ievadiet e-pastu un paroli.')
-    expect(calls.some((c) => c.url === '/api/auth/login')).toBe(false)
+  it('shows a skeleton while the session is loading', async () => {
+    renderApp('/pieslegties', {}, { status: 'loading' })
+    expect(await screen.findByText('Ielādē…')).toBeInTheDocument()
+    expect(screen.queryByTestId('sign-in')).not.toBeInTheDocument()
   })
 
-  it('shows wrong credentials', async () => {
-    renderApp('/pieslegties', { ...anonymous, 'POST /api/auth/login': () => fail(401, 'unauthorized') })
-    await fillLogin('admin@example.com', 'wrong-password')
-    expect(await screen.findByRole('alert')).toHaveTextContent('Nepareizs e-pasts vai parole.')
-  })
-
-  it('refuses a charity account and logs it straight out', async () => {
-    const { calls } = renderApp('/pieslegties', {
-      ...anonymous,
-      'POST /api/auth/login': () => ok({ email: 'org@x.lv', role: 'charity', charityId: 'c1' }),
-      'POST /api/auth/logout': () => ok({}),
-    })
-    await fillLogin('org@x.lv', 'dev-password-123')
-    expect(await screen.findByRole('alert')).toHaveTextContent('Šim kontam nav administratora tiesību')
-    expect(calls.some((c) => c.url === '/api/auth/logout')).toBe(true)
-  })
-
-  it('shows a network failure with its own copy', async () => {
-    renderApp('/pieslegties', { ...anonymous, 'POST /api/auth/login': () => Promise.reject(new TypeError('offline')) })
-    await fillLogin('admin@example.com', 'dev-password-123')
-    expect(await screen.findByRole('alert')).toHaveTextContent(/interneta savienojumu/)
-  })
-
-  it('logs an admin in, returns to where they were going, and logs out', async () => {
-    const { calls } = renderApp('/abonenti', {
-      ...anonymous,
-      'POST /api/auth/login': () => ok(ADMIN),
-      'POST /api/auth/logout': () => ok({}),
-      'GET /api/admin/subscribers': () => ok([]),
-    })
-    const user = await fillLogin('admin@example.com', 'dev-password-123')
+  it('lets an admin in, sending the session token on every call', async () => {
+    const { calls } = renderApp('/abonenti', { 'GET /api/admin/subscribers': () => ok([]) })
     expect(await screen.findByRole('heading', { name: 'Abonenti' })).toBeInTheDocument()
-    expect(calls.find((c) => c.url === '/api/auth/login')?.body).toEqual({ email: 'admin@example.com', password: 'dev-password-123' })
-    await user.click(screen.getByRole('button', { name: 'Iziet' }))
-    expect(await screen.findByText('Jūs esat izgājis no sistēmas.')).toBeInTheDocument()
+    expect(calls.find((c) => c.url === '/api/auth/me')?.headers.authorization).toBe(FAKE_TOKEN)
+    expect(calls.find((c) => c.url.startsWith('/api/admin/subscribers'))?.headers.authorization).toBe(FAKE_TOKEN)
   })
 
-  it('sends an expired session to the login page with a message', async () => {
-    renderApp('/abonenti', { 'GET /api/admin/subscribers': () => fail(401, 'unauthorized') })
+  it('sends an admin on the login page to the dashboard', async () => {
+    renderApp('/pieslegties')
+    expect(await screen.findByRole('heading', { name: 'Pārskats' })).toBeInTheDocument()
+  })
+
+  it('refuses a charity account and offers to sign out', async () => {
+    const { signOut } = renderApp('/', { 'GET /api/auth/me': () => ok({ email: 'org@x.lv', role: 'charity', charityId: 'c1' }) })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Šim kontam nav administratora tiesību')
+    expect(screen.getByText('Pieslēdzies kā org@x.lv')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Mēģināt vēlreiz' })).not.toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Iziet un lietot citu kontu' }))
+    expect(signOut).toHaveBeenCalledTimes(1)
+    expect(await screen.findByTestId('sign-in')).toBeInTheDocument()
+    expect(screen.getByText('Jūs esat izgājis no sistēmas.')).toBeInTheDocument()
+  })
+
+  it('refuses a Clerk user with no account here', async () => {
+    renderApp('/', { 'GET /api/auth/me': () => ok({ email: 'new@x.lv', role: null }) })
+    expect(await screen.findByRole('alert')).toHaveTextContent('nav administratora tiesību')
+  })
+
+  it('explains a token the API rejects', async () => {
+    renderApp('/', { 'GET /api/auth/me': () => fail(401, 'unauthorized') })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Serveris nepieņēma šo pieslēgšanos')
+  })
+
+  it('offers a retry when the API cannot be reached, and lets the admin in once it answers', async () => {
+    let up = false
+    renderApp('/', { 'GET /api/auth/me': () => (up ? ok({ email: 'admin@example.com', role: 'admin' }) : Promise.reject(new TypeError('offline'))) })
+    expect(await screen.findByRole('alert')).toHaveTextContent(/interneta savienojumu/)
+    up = true
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Mēģināt vēlreiz' }))
+    expect(await screen.findByRole('heading', { name: 'Pārskats' })).toBeInTheDocument()
+  })
+
+  it('logs out through the session', async () => {
+    const { signOut } = renderApp('/abonenti', { 'GET /api/admin/subscribers': () => ok([]) })
+    await screen.findByRole('heading', { name: 'Abonenti' })
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Iziet' }))
+    expect(await screen.findByText('Jūs esat izgājis no sistēmas.')).toBeInTheDocument()
+    expect(signOut).toHaveBeenCalledTimes(1)
+  })
+
+  it('ends the session on a later 401 and says it expired', async () => {
+    const { signOut } = renderApp('/abonenti', { 'GET /api/admin/subscribers': () => fail(401, 'unauthorized') })
     expect(await screen.findByText('Sesija ir beigusies. Lūdzu, pieslēdzieties vēlreiz.')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Pieslēgties' })).toBeInTheDocument()
-  })
-})
-
-describe('set password', () => {
-  it('needs a token', async () => {
-    renderApp('/parole', anonymous)
-    expect(await screen.findByRole('alert')).toHaveTextContent('Saitei trūkst žetona')
+    await waitFor(() => expect(signOut).toHaveBeenCalled())
   })
 
-  it('checks length and match, then logs the admin in', async () => {
-    const { calls } = renderApp('/parole?token=abc', { ...anonymous, 'POST /api/auth/set-password': () => ok(ADMIN) })
-    const user = userEvent.setup()
-    await user.type(await screen.findByLabelText('Jaunā parole'), 'short')
-    await user.click(screen.getByRole('button', { name: 'Saglabāt paroli' }))
-    expect(screen.getByRole('alert')).toHaveTextContent('vismaz 10')
-    await user.clear(screen.getByLabelText('Jaunā parole'))
-    await user.type(screen.getByLabelText('Jaunā parole'), 'long-enough-1')
-    await user.type(screen.getByLabelText('Parole vēlreiz'), 'long-enough-2')
-    await user.click(screen.getByRole('button', { name: 'Saglabāt paroli' }))
-    expect(screen.getByRole('alert')).toHaveTextContent('Paroles nesakrīt.')
-    await user.clear(screen.getByLabelText('Parole vēlreiz'))
-    await user.type(screen.getByLabelText('Parole vēlreiz'), 'long-enough-1')
-    await user.click(screen.getByRole('button', { name: 'Saglabāt paroli' }))
+  it('sends an old set-password link to the dashboard', async () => {
+    renderApp('/parole?token=abc')
     expect(await screen.findByRole('heading', { name: 'Pārskats' })).toBeInTheDocument()
-    expect(calls.find((c) => c.url === '/api/auth/set-password')?.body).toEqual({ token: 'abc', password: 'long-enough-1' })
-  })
-
-  it('explains a used or expired link, and refuses a charity account', async () => {
-    let role = 'none'
-    renderApp('/parole?token=old', {
-      ...anonymous,
-      'POST /api/auth/set-password': () =>
-        role === 'none' ? fail(400, 'token_invalid') : ok({ email: 'o@x.lv', role: 'charity' }),
-    })
-    const user = userEvent.setup()
-    await user.type(await screen.findByLabelText('Jaunā parole'), 'long-enough-1')
-    await user.type(screen.getByLabelText('Parole vēlreiz'), 'long-enough-1')
-    await user.click(screen.getByRole('button', { name: 'Saglabāt paroli' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Saite vairs nav derīga')
-    role = 'charity'
-    await user.click(screen.getByRole('button', { name: 'Saglabāt paroli' }))
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('nav administratora tiesību'))
   })
 })

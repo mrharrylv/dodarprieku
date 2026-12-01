@@ -14,7 +14,7 @@ describe('re-import over later changes', () => {
     const admin = await asAdmin(w)
     await importCharities(w.deps, w.deps.log, [importedItem(4)])
     const edited = validProfile({ description: 'ADMIN EDIT' })
-    data(await call(w.app, 'PUT', '/admin/charities/imp-L0004/profile', { cookie: admin, body: edited }))
+    data(await call(w.app, 'PUT', '/admin/charities/imp-L0004/profile', { token: admin, body: edited }))
     const res = await importCharities(w.deps, w.deps.log, [importedItem(4)])
     expect(res).toEqual({ imported: 0, created: 0, updated: 0, refused: ['imp-L0004'] })
     const c = await w.deps.repo.getCharity('imp-L0004')

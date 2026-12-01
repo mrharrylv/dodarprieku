@@ -6,6 +6,7 @@ import { claimUniqueSlug } from '../domain/slug'
 import { isClaimable } from '../domain/snapshot'
 import { decodeUpload, isUploadContentType, uploadKey } from '../domain/upload'
 import { linksOf } from '../deps'
+import { requireSignedIn } from '../http/auth'
 import { objectBody, ok, type Handler } from '../http/context'
 import { ApiError, conflict, validationError } from '../http/errors'
 import { maskEmail } from '../log'
@@ -15,8 +16,13 @@ import { CACHE_IMMUTABLE, mediaObjectKey } from '../storage/types'
 /** A base64 body for the largest image, plus the JSON around it. */
 export const UPLOAD_BODY_MAX = Math.ceil((LIMITS.uploadMaxBytes * 4) / 3) + 4096
 
+/**
+ * Registering or claiming needs a Clerk sign-in: the account email is the
+ * verified email of the session, never a field of the body.
+ */
 export const postApplication: Handler = async (ctx) => {
   await enforceRateLimit(ctx, 'applications')
+  const { email: accountEmail, account } = await requireSignedIn(ctx)
   const body = objectBody(ctx)
   if (typeof body.website === 'string' && body.website !== '') {
     ctx.log.warn('honeypot filled', { route: 'application' })
@@ -24,9 +30,10 @@ export const postApplication: Handler = async (ctx) => {
   }
   const result = validateApplication(body)
   if (!result.ok) throw validationError(result.fields)
-  const { profile, accountEmail, claimCharityId } = result.value
+  const { profile, claimCharityId } = result.value
   const { repo } = ctx.deps
-  if (await repo.getAccount(accountEmail)) throw conflict()
+  // One organisation per email: this person already has an account here.
+  if (account) throw conflict()
   const target = claimCharityId === undefined ? undefined : await repo.getCharity(claimCharityId)
   if (claimCharityId !== undefined) {
     // Several claims may wait for one charity; once one is approved it is no longer claimable.

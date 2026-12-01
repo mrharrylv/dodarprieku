@@ -5,6 +5,7 @@ import { afterEach, beforeAll, describe, it, expect, vi } from 'vitest'
 
 import i18n, { resources } from '@/i18n'
 import { App } from '@/App'
+import { DevAuth } from '@/context/auth/DevAuth'
 import { ROUTES, SITE } from '@/config/site'
 import { startupPlan, type RenderedPage } from '@/lib/prerender'
 import { prerenderInChild } from '@/test/prerender-in-child'
@@ -25,11 +26,17 @@ import { prerenderInChild } from '@/test/prerender-in-child'
 /**
  * main.tsx's tree, provider for provider. If this and main.tsx drift apart,
  * the test proves nothing about the real page: change both in the same commit.
+ * main.tsx's AuthRoot picks the sign-in from the build; this is the one it
+ * picks on a dev server without a Clerk key (Clerk itself cannot load in
+ * jsdom). Every sign-in renders `loading` while hydrating, and none adds an
+ * element, which is what this proves.
  */
 const clientTree = (
   <StrictMode>
     <BrowserRouter>
-      <App />
+      <DevAuth>
+        <App />
+      </DevAuth>
     </BrowserRouter>
   </StrictMode>
 )
@@ -40,8 +47,6 @@ const SAMPLE = [
   ['lv:/organizacija', '/organizacija'],
   ['lv:/registreties', '/registreties/'],
   ['lv:/konts', '/konts'],
-  ['lv:/konts/parole', '/konts/parole'],
-  ['lv:/konts/aizmirsu', '/konts/aizmirsu'],
   ['lv:/legal/privacy', '/legal/privacy'],
   ['lv:/legal/company', '/legal/company'],
   ['lv:404', '/no-such-page'],

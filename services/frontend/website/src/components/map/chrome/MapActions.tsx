@@ -2,9 +2,8 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 
 import { REGISTER_CTA, ROUTES } from '@/config/site'
-import { useHydrated } from '@/hooks/useHydrated'
 import { useLocale } from '@/hooks/useLocale'
-import { useSignedIn } from '@/hooks/useSignedIn'
+import { useHasAccount } from '@/hooks/useHasAccount'
 import { cn } from '@/lib/cn'
 import { localePath } from '@/lib/locale-path'
 import { Icon } from '@/components/ui/Icon'
@@ -16,8 +15,8 @@ import { ACCENT_PILL, GLASS, PILL } from './pill'
  * on the right too: "+ Kļūt par saņēmēju" in the accent fill and, under it,
  * "Mans konts". On a phone, where the top bar takes the width, they sit at the
  * bottom centre, one above the other: side by side they would reach the zoom
- * buttons at the bottom right. Anyone logged in has an
- * organisation already, so for them only "Mans konts" is there. While a dock
+ * buttons at the bottom right. Anyone signed in whose address already has
+ * an organisation's account sees only "Mans konts". While a dock
  * is open they fade out under it rather than vanish, and fade back as it
  * slides away; meanwhile they are out of reach. Each starts fetching its
  * dock's chunk on hover, focus or touch.
@@ -26,7 +25,7 @@ export const MapActions = ({ hidden = false }: { hidden?: boolean }) => {
   const { t } = useTranslation('map')
   const { t: tc } = useTranslation('common')
   const { locale } = useLocale()
-  const signedIn = useSignedIn(useHydrated()) === true
+  const hasAccount = useHasAccount() === true
 
   return (
     <div
@@ -41,7 +40,7 @@ export const MapActions = ({ hidden = false }: { hidden?: boolean }) => {
         hidden ? 'opacity-0' : 'opacity-100',
       )}
     >
-      {!signedIn && (
+      {!hasAccount && (
         <Link
           to={localePath(REGISTER_CTA.to, locale)}
           data-dock-trigger="register"

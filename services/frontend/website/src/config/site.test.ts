@@ -22,8 +22,6 @@ describe('the Dod ar prieku routes', () => {
       charity: '/organizacija',
       register: '/registreties',
       account: '/konts',
-      setPassword: '/konts/parole',
-      forgotPassword: '/konts/aizmirsu',
       about: '/par-projektu',
     })
   })

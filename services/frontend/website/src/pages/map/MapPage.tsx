@@ -7,7 +7,7 @@ import { ROUTES } from '@/config/site'
 import { useHydrated } from '@/hooks/useHydrated'
 import { useLocale } from '@/hooks/useLocale'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
-import { useSignedIn } from '@/hooks/useSignedIn'
+import { useHasAccount } from '@/hooks/useHasAccount'
 import { useSnapshot } from '@/hooks/useSnapshot'
 import { localePath } from '@/lib/locale-path'
 import { mapRouteOf } from '@/lib/map-route'
@@ -61,7 +61,7 @@ export const MapPage = () => {
   const dockRef = useRef<HTMLElement | null>(null)
   const home = localePath(ROUTES.home, locale)
   const docked = useMediaQuery(DOCK_QUERY)
-  const signedIn = useSignedIn(hydrated) === true
+  const hasAccount = useHasAccount() === true
 
   // The dock opens only in the browser: the prerendered page and its hydration have every panel closed.
   const dock = hydrated ? route.dock : null
@@ -140,8 +140,8 @@ export const MapPage = () => {
   // Below DOCK_QUERY the dock is a full-screen sheet: what is behind it leaves the tab order and the accessibility tree.
   const sheet = dock !== null && !docked
   // While a dock is open the buttons on the right are covered, so the top bar needs no room for them;
-  // logged in, only "Mans konts" is there.
-  const actionsRoom = shown !== null ? '2rem' : signedIn ? '11rem' : '19rem'
+  // with an account, only "Mans konts" is there.
+  const actionsRoom = shown !== null ? '2rem' : hasAccount ? '11rem' : '19rem'
   // What follows the dock's edge (the zoom buttons, the demo pill) eases on the slide's own curve: out as it opens, in as it leaves.
   const dockEase = closing ? 'var(--ease-in-soft)' : 'var(--ease-out-soft)'
   const style = { '--dock-inset': `${inset}px`, '--actions-room': actionsRoom, '--dock-ease': dockEase } as CSSProperties

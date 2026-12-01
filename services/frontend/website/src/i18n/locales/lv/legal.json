@@ -13,8 +13,8 @@
     "collected": {
       "title": "Ko mēs vācam",
       "lead": "Karti var skatīt, neko par sevi nenorādot. Datus saņemam tikai tad, kad jūs paši tos ierakstāt:",
-      "registration": "Iestādes reģistrācija: iestādes nosaukums, reģistrācijas numurs, adrese, publiskā kontaktinformācija, apraksts, fotoattēli un vajadzību saraksts, kā arī kontaktpersonas vārds, e-pasts un tālrunis (tos nepublicējam) un konta e-pasta adrese.",
-      "account": "Konts: e-pasta adrese un paroles jaukšanas vērtība (pašu paroli mēs nekad neglabājam), kā arī sesijas sīkdatne, kamēr esat pieteicies.",
+      "registration": "Iestādes reģistrācija: iestādes nosaukums, reģistrācijas numurs, adrese, publiskā kontaktinformācija, apraksts, fotoattēli un vajadzību saraksts, kā arī kontaktpersonas vārds, e-pasts un tālrunis (tos nepublicējam) un tā konta e-pasta adrese, ar kuru pieteikums iesniegts.",
+      "account": "Konts: pieteikšanos nodrošina Clerk. Tas glabā jūsu e-pasta adresi un, ja to norādāt, tālruņa numuru, kā arī Google konta pamatdatus (vārdu un e-pastu), ja piesakāties ar Google. Paroles mēs neizmantojam. Mēs paši glabājam tikai konta e-pasta adresi, lomu un pirmās pieteikšanās laiku.",
       "pledge": "Solījums ziedot (\"Es ziedošu\"): atzīmētās lietas, vārds, ja izvēlaties to rādīt publiski, un, ja vēlaties saņemt pateicību, e-pasta adrese un ziņa iestādei.",
       "newsletter": "Jaunumu saņemšana, tikai ar jūsu piekrišanu: vārds, e-pasta adrese, iestādes, par kurām vēlaties ziņas, un piekrišanas laiks.",
       "serverLead": "Mūsu mitināšanas pakalpojuma sniedzējs par katru pieprasījumu reģistrē standarta servera datus, kas nepieciešami, lai lapu vispār varētu parādīt:",
@@ -44,7 +44,8 @@
       "title": "Kas vēl tos redz",
       "lead": "Mēs nepārdodam jūsu datus un nenododam tos nevienam mārketinga vajadzībām. Tos apstrādā pakalpojumu sniedzēji, kuri mums nepieciešami darbības nodrošināšanai:",
       "hosting": "Amazon Web Services, kas mitina vietni un glabā reģistrācijas datus, kontus, solījumus un fotoattēlus Eiropas Savienībā (reģions eu-north-1, Stokholma).",
-      "email": "Amazon Simple Email Service, ar kura starpniecību no {{email}} sūtām e-pastus: paroles iestatīšanas saites, paziņojumus par pieteikumu un pateicības.",
+      "auth": "Clerk, Inc. (ASV), kas nodrošina pieteikšanos: e-pasta un SMS kodu nosūtīšanu, pieteikšanos ar Google un sesijas. Tas saņem jūsu e-pasta adresi, tālruņa numuru, ja to norādāt, IP adresi un pārlūkprogrammas datus.",
+      "email": "Amazon Simple Email Service, ar kura starpniecību no {{email}} sūtām e-pastus: paziņojumus par pieteikumu un tā apstiprināšanu, kā arī pateicības.",
       "map": "OpenFreeMap (tiles.openfreemap.org), no kura tiek ielādēti kartes attēli: tas saņem jūsu IP adresi un pārlūkprogrammas datus.",
       "search": "OpenStreetMap Nominatim (nominatim.openstreetmap.org), tikai tad, kad reģistrācijas laikā meklējat adresi: tas saņem meklēto adresi un jūsu IP adresi.",
       "analytics": "Google, ja esat piekrituši Google Analytics.",
@@ -69,7 +70,7 @@
     },
     "security": {
       "title": "Kā dati tiek aizsargāti",
-      "body": "Vietne ir pieejama tikai caur HTTPS. Dati tiek pārsūtīti un glabāti šifrēti, paroles tiek glabātas tikai kā jaukšanas vērtības, un piekļuve ir tikai tiem cilvēkiem, kuriem tā vajadzīga, lai pārskatītu pieteikumus."
+      "body": "Vietne ir pieejama tikai caur HTTPS. Dati tiek pārsūtīti un glabāti šifrēti, paroles netiek izmantotas vispār (pieteikšanās notiek ar Google, e-pasta vai SMS kodu), un piekļuve ir tikai tiem cilvēkiem, kuriem tā vajadzīga, lai pārskatītu pieteikumus."
     },
     "children": {
       "title": "Bērni",
@@ -86,10 +87,10 @@
       "description": "Kuras sīkdatnes un kurus iestatījumus Dod ar prieku saglabā jūsu ierīcē un kāpēc."
     },
     "title": "Sīkdatņu politika",
-    "intro": "Vietne izmanto vienu nepieciešamo sīkdatni, un tikai tiem, kas ir pieteikušies. Jūsu pārlūkprogrammas lokālajā krātuvē tā saglabā dažus iestatījumus, kas šeit ir uzskaitīti pilnībā. Tie neatstāj jūsu ierīci.",
+    "intro": "Vietne izmanto tikai pieteikšanās sīkdatnes, un tikai tiem, kas piesakās. Jūsu pārlūkprogrammas lokālajā krātuvē tā saglabā dažus iestatījumus, kas šeit ir uzskaitīti pilnībā. Tie neatstāj jūsu ierīci.",
     "session": {
-      "title": "Sesijas sīkdatne",
-      "body": "Sīkdatne dodar_session tiek iestatīta tikai tad, kad iestāde vai administrators piesakās savā kontā. Tā satur parakstītu sesijas identifikatoru, ir pieejama tikai šīs vietnes serverim (HttpOnly, Secure, SameSite=Strict) un derīga 7 dienas vai līdz atteicaties. Tā ir nepieciešama, lai konts darbotos, tāpēc tai nav vajadzīga piekrišana."
+      "title": "Pieteikšanās sīkdatnes",
+      "body": "Kad piesakāties, pieteikšanās pakalpojums Clerk iestata sīkdatnes __session un __client_uat (to nosaukumiem var būt piedēklis), bet savā domēnā arī __client. Tās satur parakstītu sesijas žetonu un sesijas laiku, un pēc pieteikšanās tās tiek izmantotas tikai tam, lai jūs pazītu, līdz izejat no konta. Tās ir nepieciešamas, lai konts darbotos, tāpēc tām nav vajadzīga piekrišana."
     },
     "tableTitle": "Kas tiek glabāts jūsu ierīcē",
     "table": {
@@ -103,7 +104,7 @@
       "untilTabClosed": "Līdz cilnes aizvēršanai",
       "viewedPurpose": "Sesijas krātuvē atceras, kuru organizāciju lapas šajā cilnē jau esat atvēruši, lai katru apmeklējumu ieskaitītu tikai vienu reizi. Tā netiek nosūtīta nekur.",
       "registerDraftPurpose": "Sesijas krātuvē glabā nepabeigto reģistrācijas pieteikumu, lai, pārlādējot lapu, ievadītais nepazustu. To izdzēš pēc pieteikuma iesniegšanas vai cilnes aizvēršanas, un tā netiek nosūtīta nekur.",
-      "signedInPurpose": "Atceras, ka šajā pārlūkā ir atvērts organizācijas konts, lai kartē nerādītu pogu Kļūt par saņēmēju. Tajā nav ne e-pasta, ne paroles. To izdzēš, izejot no konta, un tā netiek nosūtīta nekur."
+      "signedInPurpose": "Atceras, ka šajā pārlūkā pieteiktajam lietotājam ir organizācijas konts, lai kartē nerādītu pogu Kļūt par saņēmēju. Tajā nav ne e-pasta, ne cita identifikatora. To izdzēš, izejot no konta, un tā netiek nosūtīta nekur."
     },
     "control": {
       "title": "Kā to izdzēst",
@@ -119,7 +120,7 @@
     },
     "thirdParty": {
       "title": "Trešās puses",
-      "body": "Kartes attēli tiek ielādēti no OpenFreeMap (tiles.openfreemap.org), tāpēc tas saņem jūsu IP adresi un pārlūkprogrammas datus; sīkdatnes tas neiestata. Kad reģistrācijas laikā meklējat adresi, meklējums tiek nosūtīts OpenStreetMap Nominatim (nominatim.openstreetmap.org). Fonti un ikonas tiek piegādāti no šīs pašas vietnes, nevis no ārēja pakalpojuma. Citām trešajām pusēm lapa pieprasījumus nesūta."
+      "body": "Kartes attēli tiek ielādēti no OpenFreeMap (tiles.openfreemap.org), tāpēc tas saņem jūsu IP adresi un pārlūkprogrammas datus; sīkdatnes tas neiestata. Kad reģistrācijas laikā meklējat adresi, meklējums tiek nosūtīts OpenStreetMap Nominatim (nominatim.openstreetmap.org). Pieteikšanās forma tiek ielādēta no pakalpojuma Clerk, kas pārbaudei pret robotiem var izmantot Cloudflare Turnstile (challenges.cloudflare.com), un, ja izvēlaties pieteikties ar Google, jūs uz brīdi tiekat novirzīts uz Google. Fonti un ikonas tiek piegādāti no šīs pašas vietnes, nevis no ārēja pakalpojuma. Citām trešajām pusēm lapa pieprasījumus nesūta."
     }
   },
   "terms": {

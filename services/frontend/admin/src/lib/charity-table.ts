@@ -2,7 +2,7 @@
 import type { AdminCharitySummary, CharityStatus } from '@shared/contracts'
 import type { CategoryId } from '@shared/catalog'
 
-export type SortKey = 'name' | 'category' | 'city' | 'status' | 'views' | 'pledges' | 'passwordSet' | 'updatedAt'
+export type SortKey = 'name' | 'category' | 'city' | 'status' | 'views' | 'pledges' | 'accountActive' | 'updatedAt'
 export type SortDir = 'asc' | 'desc'
 
 export interface TableQuery {
@@ -31,8 +31,8 @@ const compare = (a: AdminCharitySummary, b: AdminCharitySummary, key: SortKey): 
     case 'views':
     case 'pledges':
       return a[key] - b[key]
-    case 'passwordSet':
-      return Number(a.passwordSet) - Number(b.passwordSet)
+    case 'accountActive':
+      return Number(a.accountActive) - Number(b.accountActive)
     case 'updatedAt':
       return a.updatedAt.localeCompare(b.updatedAt)
     default:

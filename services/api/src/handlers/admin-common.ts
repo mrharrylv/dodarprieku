@@ -8,7 +8,6 @@ import { notFound, validationError } from '../http/errors'
 import type { Logger } from '../log'
 import { approvalEmail } from '../mail/templates'
 import type { AccountRecord, CharityRecord } from '../repo/types'
-import { createToken } from './auth'
 
 export const adminCharity = async (ctx: Ctx): Promise<CharityRecord> => {
   await requireSession(ctx, 'admin')
@@ -37,9 +36,8 @@ type Reasons = 'rejectReason' | 'suspendReason'
 export const withoutReasons = (c: CharityRecord, ...fields: readonly Reasons[]): CharityRecord =>
   Object.fromEntries(Object.entries(c).filter(([k]) => !(fields as readonly string[]).includes(k))) as unknown as CharityRecord
 
-/** A fresh 7-day set-password link to the charity's account email. */
+/** The approval mail: a link to the account page, to sign in with this same email. */
 export const sendCharityInvite = async (deps: Deps, log: Logger, c: CharityRecord): Promise<boolean> => {
   if (c.accountEmail === '') return false
-  const token = await createToken(deps, c.accountEmail, 'set-password')
-  return sendMail(deps, log, c.accountEmail, approvalEmail(linksOf(deps.config), c.profile.organization.name, token))
+  return sendMail(deps, log, c.accountEmail, approvalEmail(linksOf(deps.config), c.profile.organization.name))
 }

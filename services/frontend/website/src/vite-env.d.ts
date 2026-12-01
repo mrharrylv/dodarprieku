@@ -20,6 +20,12 @@ interface ImportMetaEnv {
   /** GA4 measurement id (`G-...`). Only the prod environment sets it; GA loads after consent. */
   readonly VITE_GA_MEASUREMENT_ID?: string
   /**
+   * Clerk publishable key (`pk_test_...` or `pk_live_...`). Public by design:
+   * it names the Clerk instance, it grants nothing. Unset: sign-in is off
+   * (a dev server falls back to the local `Dev <email>` sign-in).
+   */
+  readonly VITE_CLERK_PUBLISHABLE_KEY?: string
+  /**
    * Overrides the `style` in `site.config.json`. For previewing a style in CI
    * without a commit; the committed file is the source of truth.
    */

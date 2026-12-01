@@ -10,6 +10,11 @@ export interface AppConfig {
   readonly publicOrigin: string
   readonly adminOrigin: string
   readonly mailFrom: string
+  /**
+   * SSM SecureString: the HMAC key for hashing client IPs in rate limits. The
+   * parameter kept its old "session secret" name so the infrastructure did not
+   * have to change when sessions moved to Clerk.
+   */
   readonly sessionSecretParam: string
   /** Empty when no admin notifications are wanted. */
   readonly adminNotifyEmailParam: string
@@ -21,8 +26,12 @@ export interface AppConfig {
    */
   readonly originVerifyHeader: string
   readonly originVerifySecret: string
-  /** Plain-http local development: cookies lose `Secure`, localhost origins are allowed. */
+  /** Plain-http local development: localhost origins are allowed, and so is the Dev sign-in scheme without a Clerk key. */
   readonly isLocal: boolean
+  /** Clerk's publishable key (public). Empty: sign-in is off (or the Dev scheme, locally). */
+  readonly clerkPublishableKey: string
+  /** The Clerk Frontend API host the key names, e.g. "clerk.example.com"; empty without a key. */
+  readonly clerkFapiHost: string
 }
 
 export class ConfigError extends Error {
@@ -46,6 +55,22 @@ const isOrigin = (v: string, allowHttp: boolean): boolean => {
   }
 }
 
+const PUBLISHABLE_KEY_RE = /^pk_(test|live)_([A-Za-z0-9+/=_-]+)$/
+const HOST_RE = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i
+
+/**
+ * The Frontend API host inside a Clerk publishable key: `pk_test_` or `pk_live_`
+ * followed by base64(host + "$"). Undefined for anything else.
+ */
+export const clerkFapiHostOf = (key: string): string | undefined => {
+  const m = PUBLISHABLE_KEY_RE.exec(key)
+  if (!m) return undefined
+  const decoded = Buffer.from(m[2]!, 'base64').toString('utf8')
+  if (!decoded.endsWith('$')) return undefined
+  const host = decoded.slice(0, -1)
+  return HOST_RE.test(host) ? host.toLowerCase() : undefined
+}
+
 export const loadConfig = (env: Env): AppConfig => {
   const problems: string[] = []
   const read = (name: string, required = true): string => {
@@ -55,6 +80,11 @@ export const loadConfig = (env: Env): AppConfig => {
   }
   const environment = read('ENVIRONMENT')
   const isLocal = environment === LOCAL_ENVIRONMENT
+  const clerkPublishableKey = read('CLERK_PUBLISHABLE_KEY', false)
+  const clerkFapiHost = clerkPublishableKey === '' ? '' : clerkFapiHostOf(clerkPublishableKey)
+  if (clerkFapiHost === undefined) {
+    problems.push('CLERK_PUBLISHABLE_KEY must be pk_test_ or pk_live_ followed by base64 of the Frontend API host and "$"')
+  }
   const config: AppConfig = {
     tableName: read('TABLE_NAME'),
     mediaBucket: read('MEDIA_BUCKET'),
@@ -67,6 +97,8 @@ export const loadConfig = (env: Env): AppConfig => {
     originVerifyHeader: read('ORIGIN_VERIFY_HEADER', !isLocal).toLowerCase(),
     originVerifySecret: read('ORIGIN_VERIFY_SECRET', !isLocal),
     isLocal,
+    clerkPublishableKey,
+    clerkFapiHost: clerkFapiHost ?? '',
   }
   for (const name of ['publicOrigin', 'adminOrigin'] as const) {
     if (config[name] !== '' && !isOrigin(config[name], isLocal)) problems.push(`${name} must be an https origin`)

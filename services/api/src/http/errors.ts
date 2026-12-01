@@ -4,7 +4,6 @@ import type { FieldErrors } from '../../../shared/src/validate'
 const STATUS: Readonly<Record<ApiErrorCode, number>> = {
   bad_request: 400,
   validation: 400,
-  token_invalid: 400,
   unauthorized: 401,
   forbidden: 403,
   not_found: 404,

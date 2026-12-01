@@ -17,7 +17,6 @@ export interface Ctx {
 export interface HandlerResult {
   readonly data: unknown
   readonly status?: number
-  readonly cookies?: readonly string[]
 }
 
 export type Handler = (ctx: Ctx) => Promise<HandlerResult>
@@ -28,7 +27,7 @@ export interface RouteDef {
   readonly maxBody?: number
 }
 
-export const ok = (data: unknown, cookies?: readonly string[]): HandlerResult => (cookies ? { data, cookies } : { data })
+export const ok = (data: unknown): HandlerResult => ({ data })
 
 export const parseJson = (body: string): unknown => {
   if (body.trim() === '') return {}

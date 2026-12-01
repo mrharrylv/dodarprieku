@@ -50,6 +50,13 @@
                                             prerendered map shell, which reads
                                             the slug from the URL and flies to
                                             that charity, its card expanded
+       /konts/parole, /konts/aizmirsu   ->  301 /konts, without the query
+                                            string. The set-password and
+                                            forgot-password pages went when
+                                            sign-in moved to Clerk; old emails
+                                            still link to them, and their
+                                            ?token= has no use and no place in
+                                            a Location or a log.
 
   LOCALES is src/config/site.ts's, the default first, as in public/
   theme-init.js. scripts/viewer-request.test.mjs fails until the two agree,
@@ -75,6 +82,12 @@ var ADMIN_HOST_PREFIX = 'admin.'
 /* Pages whose every child is one prerendered shell: /organizacija/<slug>. */
 var SHELL_ROUTES = ['organizacija']
 
+/* Pages the site no longer has (path without the language): where each went. */
+var RETIRED = {
+  'konts/parole': 'konts',
+  'konts/aizmirsu': 'konts',
+}
+
 /* Anything shaped like a language tag, de or pt-BR: fallbackPath's test. */
 var LOCALE_SHAPED = /^[a-z]{2}(-[A-Za-z0-9]{2,8})?$/
 
@@ -94,6 +107,8 @@ function handler(event) {
   if (segments[0] === ADMIN_DIR) return notFound()
 
   var address = addressOf(uri)
+  var replacement = retiredTarget(address)
+  if (replacement !== null) return redirect(replacement, {})
   if (address !== uri) return redirect(address, request.querystring)
 
   if (address === '/') {
@@ -123,6 +138,16 @@ function adminRequest(request, uri) {
 function shellOf(address) {
   var segments = segmentsOf(address)
   return segments.length > 1 && SHELL_ROUTES.indexOf(segments[0]) !== -1 ? '/' + segments[0] : address
+}
+
+/* The page that took the place of a retired one, in the same language; null
+   for any address that is still a page. */
+function retiredTarget(address) {
+  var segments = segmentsOf(address)
+  var prefixed = LOCALES.length > 1 && LOCALES.indexOf(segments[0]) !== -1
+  var page = (prefixed ? segments.slice(1) : segments).join('/')
+  if (!Object.prototype.hasOwnProperty.call(RETIRED, page)) return null
+  return (prefixed ? '/' + segments[0] : '') + '/' + RETIRED[page]
 }
 
 function notFound() {

@@ -196,6 +196,8 @@ resource "aws_cloudfront_cache_policy" "data_snapshot" {
 # -----------------------------------------------------------------------------
 # The session secret is generated once and never leaves AWS: it is in the
 # state (encrypted bucket) and in SSM, never in a file, a log or a variable.
+# Sign-in is Clerk's now; the API keeps this key (name unchanged, so nothing
+# is replaced) only to hash client IPs in its rate limits.
 resource "random_password" "session_secret" {
   length  = 64
   special = false
@@ -203,7 +205,7 @@ resource "random_password" "session_secret" {
 
 resource "aws_ssm_parameter" "session_secret" {
   name        = local.session_secret_param
-  description = "HMAC key for the dodar_session cookie (${var.environment})"
+  description = "HMAC key for hashing client IPs in rate limits (${var.environment})"
   type        = "SecureString"
   value       = random_password.session_secret.result
 

@@ -2,7 +2,8 @@
 export const PATHS = {
   dashboard: '/',
   login: '/pieslegties',
-  setPassword: '/parole',
+  /** Where the old emailed set-password links pointed; now sends to the dashboard. */
+  legacySetPassword: '/parole',
   applications: '/pieteikumi',
   updates: '/izmainas',
   charities: '/organizacijas',

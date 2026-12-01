@@ -18,6 +18,8 @@ import { RegisterWizard } from './RegisterWizard'
  *
  * `/registreties?pieprasit=<slug>` is a claim of an imported, unclaimed
  * charity: the wizard starts from its public profile under a banner naming it.
+ * Both can be filled in signed out; submitting asks for the sign-in on the
+ * last step, and the address and the draft survive it.
  */
 export const RegisterPanel = () => {
   const { t } = useTranslation('register')
@@ -55,7 +57,7 @@ const ClaimWizard = ({ slug }: { slug: string }) => {
   return (
     <>
       <ClaimBanner charity={found} />
-      <RegisterWizard key={found.id} restore={false} claim={found} />
+      <RegisterWizard key={found.id} restore claim={found} />
     </>
   )
 }

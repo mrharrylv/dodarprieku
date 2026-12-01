@@ -29,7 +29,7 @@ export const toSummary = (
   status: c.status,
   hasPendingUpdate,
   accountEmail: c.accountEmail,
-  passwordSet: Boolean(account?.passwordHash && account.charityId === c.id),
+  accountActive: Boolean(account?.firstSignInAt !== undefined && account.charityId === c.id),
   createdAt: c.createdAt,
   updatedAt: c.updatedAt,
   views: c.views,

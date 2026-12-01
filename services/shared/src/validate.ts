@@ -243,7 +243,6 @@ export const validateApplication = (input: unknown): Result<ApplicationRequest> 
   const r = obj(input)
   const c = new Checker()
   if (typeof r.website === 'string' && r.website !== '') c.fail('website', 'invalid')
-  const accountEmail = c.test('accountEmail', c.text('accountEmail', r.accountEmail, LIMITS.email), isEmail)
   if (r.acceptTerms !== true) c.fail('acceptTerms', 'required')
   const claimCharityId = c.text('claimCharityId', r.claimCharityId, CHARITY_ID_MAX, false)
   const profile = validateProfile(r.profile)
@@ -260,7 +259,7 @@ export const validateApplication = (input: unknown): Result<ApplicationRequest> 
   return {
     ok: true,
     value: {
-      profile: profile.value, accountEmail: normaliseEmail(accountEmail!), acceptTerms: true,
+      profile: profile.value, acceptTerms: true,
       ...opt('claimCharityId', claimCharityId),
     },
   }
@@ -307,9 +306,3 @@ export const validateSubscribe = (input: unknown): Result<SubscribeRequest> => {
   }))
 }
 
-export const validatePassword = (password: unknown): 'required' | 'too_short' | 'too_long' | null => {
-  if (typeof password !== 'string' || password === '') return 'required'
-  if (password.length < LIMITS.passwordMin) return 'too_short'
-  if (password.length > LIMITS.passwordMax) return 'too_long'
-  return null
-}
