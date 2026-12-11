@@ -3,7 +3,7 @@
  * on the way in and out, so no caller can reach into the store.
  */
 import type { ListRequestRecord, PledgeRecord, SubscriberRecord } from '../../../shared/src/contracts'
-import type { AccountRecord, CharityRecord, Repository, TokenRecord, UpdateRecord } from './types'
+import type { AccountRecord, CharityRecord, Repository, UpdateRecord } from './types'
 
 const clone = <T>(v: T): T => structuredClone(v)
 const byNewest = <T extends { createdAt: string }>(a: T, b: T): number => b.createdAt.localeCompare(a.createdAt)
@@ -12,17 +12,13 @@ interface Subscriber {
   readonly record: SubscriberRecord
 }
 
-export interface MemoryRepository extends Repository {
-  /** Test hook: how many tokens are stored. */
-  readonly tokenCount: () => number
-}
+export type MemoryRepository = Repository
 
 export const createMemoryRepository = (): MemoryRepository => {
   const charities = new Map<string, CharityRecord>()
   const updates = new Map<string, UpdateRecord>()
   const slugs = new Map<string, string>()
   const accounts = new Map<string, AccountRecord>()
-  const tokens = new Map<string, TokenRecord>()
   const pledges = new Map<string, PledgeRecord>()
   const needCounts = new Map<string, Readonly<Record<string, number>>>()
   const subscribers = new Map<string, Subscriber>()
@@ -107,14 +103,6 @@ export const createMemoryRepository = (): MemoryRepository => {
     deleteAccount: async (email) => {
       accounts.delete(email)
     },
-    putToken: async (t) => {
-      tokens.set(t.hash, clone(t))
-    },
-    consumeToken: async (hash) => {
-      const t = tokens.get(hash)
-      tokens.delete(hash)
-      return clone(t)
-    },
 
     recordPledge: async (p) => {
       pledges.set(`${p.charityId}#${p.createdAt}#${p.id}`, clone(p))
@@ -167,6 +155,5 @@ export const createMemoryRepository = (): MemoryRepository => {
       return n
     },
 
-    tokenCount: () => tokens.size,
   }
 }

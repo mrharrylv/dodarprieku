@@ -9,7 +9,7 @@ const claim = { charityId: 'imp-1', name: 'Ulubele (reģistrs)', slug: 'ulubele'
 const claimDetail = detail({
   id: 'p1',
   status: 'pending',
-  passwordSet: false,
+  accountActive: false,
   claim,
   claimProfile: profile({ description: 'No reģistra.', needs: [] }),
 })

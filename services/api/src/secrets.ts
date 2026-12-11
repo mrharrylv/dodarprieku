@@ -3,7 +3,8 @@ import { GetParameterCommand, type SSMClient } from '@aws-sdk/client-ssm'
 import type { AppConfig } from './config'
 
 export interface Secrets {
-  readonly sessionSecret: string
+  /** HMAC key for hashing client IPs in rate limits (SSM: SESSION_SECRET_PARAM, its name kept). */
+  readonly ipHashKey: string
   /** Undefined when notifications are off (no parameter, empty or "none"). */
   readonly adminNotifyEmail?: string
 }
@@ -22,15 +23,15 @@ export const parseNotifyEmail = (value: string): string | undefined => {
 }
 
 export const fetchSecrets = async (ssm: SSMClient, config: AppConfig): Promise<Secrets> => {
-  const [sessionSecret, notify] = await Promise.all([
+  const [ipHashKey, notify] = await Promise.all([
     getParameter(ssm, config.sessionSecretParam, true),
     config.adminNotifyEmailParam === '' ? Promise.resolve('') : getParameter(ssm, config.adminNotifyEmailParam, false),
   ])
-  if (sessionSecret.length < MIN_SECRET_LENGTH) {
-    throw new Error(`session secret parameter is shorter than ${MIN_SECRET_LENGTH} characters`)
+  if (ipHashKey.length < MIN_SECRET_LENGTH) {
+    throw new Error(`IP hash key parameter (SESSION_SECRET_PARAM) is shorter than ${MIN_SECRET_LENGTH} characters`)
   }
   const adminNotifyEmail = parseNotifyEmail(notify)
-  return { sessionSecret, ...(adminNotifyEmail ? { adminNotifyEmail } : {}) }
+  return { ipHashKey, ...(adminNotifyEmail ? { adminNotifyEmail } : {}) }
 }
 
 /** Caches the first successful load; a failed load is retried on the next call. */

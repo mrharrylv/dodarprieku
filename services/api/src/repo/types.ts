@@ -12,7 +12,6 @@ import type {
   Role,
   SubscriberRecord,
 } from '../../../shared/src/contracts'
-import type { TokenPurpose } from '../auth/tokens'
 
 export interface CharityRecord {
   readonly id: string
@@ -51,19 +50,10 @@ export interface AccountRecord {
   readonly email: string
   readonly role: Role
   readonly charityId?: string
-  readonly passwordHash?: string
-  readonly sessionVersion: number
+  /** ISO time of the first GET /auth/me after the account was created: the owner has signed in with Clerk. */
+  readonly firstSignInAt?: string
   readonly createdAt: string
   readonly updatedAt: string
-}
-
-export interface TokenRecord {
-  /** sha256(token), hex. The token itself is never stored. */
-  readonly hash: string
-  readonly purpose: TokenPurpose
-  readonly email: string
-  /** Epoch seconds. DynamoDB TTL deletes lazily, so callers check it too. */
-  readonly expiresAt: number
 }
 
 export interface SubscribeInput {
@@ -112,13 +102,10 @@ export interface Repository {
   readonly deleteUpdate: (charityId: string) => Promise<void>
   readonly listUpdateIds: () => Promise<readonly string[]>
 
-  // Accounts and tokens
+  // Accounts
   readonly getAccount: (email: string) => Promise<AccountRecord | undefined>
   readonly putAccount: (account: AccountRecord) => Promise<void>
   readonly deleteAccount: (email: string) => Promise<void>
-  readonly putToken: (token: TokenRecord) => Promise<void>
-  /** Deletes and returns the token in one step, so it can be used once. */
-  readonly consumeToken: (hash: string) => Promise<TokenRecord | undefined>
 
   // Pledges
   readonly recordPledge: (pledge: PledgeRecord) => Promise<void>

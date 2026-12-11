@@ -18,6 +18,16 @@ SEED_DEMO_NEEDS ?= 1
 DEMO_FRACTION ?= 0.25
 DEMO_SEED     ?= 1
 
+# Clerk sign-in for the local servers (`make run`, `make dev`, `dev-api`,
+# `dev-admin`): CLERK_PUBLISHABLE_KEY from the environment, else the
+# CLERK_PUBLISHABLE_KEY=pk_test_... line of a git-ignored .env.local. The key
+# is public (it names Clerk's frontend API host); a Clerk development instance
+# accepts localhost. Empty: the API and both apps use the local Dev sign-in
+# (type an email, no password; a deployed API never accepts it).
+CLERK_PUBLISHABLE_KEY ?= $(shell [ -f .env.local ] && sed -n 's/^CLERK_PUBLISHABLE_KEY=[[:space:]]*["'"'"']\{0,1\}\([^"'"'"'[:space:]]*\).*$$/\1/p' .env.local | tail -n 1)
+VITE_CLERK_PUBLISHABLE_KEY ?= $(CLERK_PUBLISHABLE_KEY)
+CLERK_ENV := CLERK_PUBLISHABLE_KEY="$(CLERK_PUBLISHABLE_KEY)" VITE_CLERK_PUBLISHABLE_KEY="$(VITE_CLERK_PUBLISHABLE_KEY)"
+
 # The API function for ENV: the Terraform output when the state is reachable
 # and is for ENV, else the naming convention <env>-dodarprieku-api.
 define api_function
@@ -54,26 +64,31 @@ install:
 
 ## Start the dev server on http://localhost:5173
 dev:
-	cd $(FRONTEND_DIR) && npm run dev
+	cd $(FRONTEND_DIR) && $(CLERK_ENV) npm run dev
 
 ## The ~1000 imported register charities are included; SEED_IMPORT=0 leaves them out.
+## Sign-in is Clerk when CLERK_PUBLISHABLE_KEY is set (environment or .env.local),
+## else the local Dev sign-in: type any seeded email (admin@example.com).
 ##
 ## Everything locally with sample data: API (seeded, in memory), map on :5180, admin on :5181
 run:
-	@SEED_IMPORT=$(SEED_IMPORT) SEED_DEMO_NEEDS=$(SEED_DEMO_NEEDS) bash bin/run-local.sh
+	@if [ -n "$(CLERK_PUBLISHABLE_KEY)" ]; then echo "Sign-in: Clerk ($(firstword $(subst _, ,$(CLERK_PUBLISHABLE_KEY)))_$(word 2,$(subst _, ,$(CLERK_PUBLISHABLE_KEY))) key)"; else echo "Sign-in: local Dev sign-in (no CLERK_PUBLISHABLE_KEY)"; fi
+	@$(CLERK_ENV) SEED_IMPORT=$(SEED_IMPORT) SEED_DEMO_NEEDS=$(SEED_DEMO_NEEDS) bash bin/run-local.sh
 
 ## The API locally (services/api, its own dev server)
 dev-api:
 	@test -f $(API_DIR)/package.json || { echo "$(API_DIR) does not exist yet"; exit 1; }
-	cd $(API_DIR) && npm run dev
+	cd $(API_DIR) && $(CLERK_ENV) npm run dev
 
 ## The admin portal locally (services/frontend/admin)
 dev-admin:
 	@test -f $(ADMIN_DIR)/package.json || { echo "$(ADMIN_DIR) does not exist yet"; exit 1; }
-	cd $(ADMIN_DIR) && npm run dev
+	cd $(ADMIN_DIR) && $(CLERK_ENV) npm run dev
 
 ## Invokes the API Lambda directly ({"task":"invite-admin"}), which only an IAM
-## principal can do, so it needs AWS credentials for the account. The function
+## principal can do. It creates the admin role for that email and mails a link
+## to the admin portal; the person then signs in there with Clerk under that
+## same email (Google, email code or SMS). It so it needs AWS credentials for the account. The function
 ## name comes from the Terraform output when the state is reachable and is for
 ## ENV, else from the naming convention <env>-dodarprieku-api.
 ##

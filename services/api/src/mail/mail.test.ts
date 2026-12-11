@@ -25,9 +25,8 @@ describe('render', () => {
 
 describe('templates', () => {
   const all = [
-    t.approvalEmail(LINKS, 'Ķepa', 'tok/+'),
-    t.resetEmail(t.resetPasswordUrl(LINKS, 'tok')),
-    t.adminInviteEmail(LINKS, 'tok'),
+    t.approvalEmail(LINKS, 'Ķepa'),
+    t.adminInviteEmail(LINKS),
     t.updateApprovedEmail(LINKS, 'Ķepa', 'kepa'),
     t.applicationRejectedEmail(LINKS, 'Ķepa', 'Nav dokumentu'),
     t.applicationRejectedEmail(LINKS, 'Ķepa'),
@@ -44,21 +43,31 @@ describe('templates', () => {
   })
 
   it('builds the links the spec names', () => {
-    expect(t.setPasswordUrl(LINKS, 'a/b')).toBe('https://dodarprieku.hagroup.lv/konts/parole?token=a%2Fb')
-    expect(t.resetPasswordUrl(LINKS, 'a')).toBe('https://dodarprieku.hagroup.lv/konts/parole?token=a&reset=1')
-    expect(t.adminSetPasswordUrl(LINKS, 'a')).toBe('https://admin.dodarprieku.hagroup.lv/parole?token=a')
-    expect(t.adminResetPasswordUrl(LINKS, 'a')).toBe('https://admin.dodarprieku.hagroup.lv/parole?token=a&reset=1')
+    expect(t.accountUrl(LINKS)).toBe('https://dodarprieku.hagroup.lv/konts')
+    expect(t.adminHomeUrl(LINKS)).toBe('https://admin.dodarprieku.hagroup.lv/')
     expect(t.adminReviewUrl(LINKS, 'c1')).toBe('https://admin.dodarprieku.hagroup.lv/pieteikumi/c1')
     expect(t.charityPageUrl(LINKS, 'kepa')).toBe('https://dodarprieku.hagroup.lv/organizacija/kepa')
   })
 
+  it('sends approved charities and invited admins to sign in with the same email, with no password or token', () => {
+    const approval = render('x', all[0]!).text
+    expect(approval).toContain('Organizācija “Ķepa” ir apstiprināta')
+    expect(approval).toContain('https://dodarprieku.hagroup.lv/konts\n')
+    const invite = render('x', all[1]!).text
+    expect(invite).toContain('https://admin.dodarprieku.hagroup.lv/\n')
+    for (const text of [approval, invite]) {
+      expect(text).toContain('šo pašu e-pasta adresi')
+      expect(text).toMatch(/Google.*e-pastā.*SMS/)
+      expect(text).not.toMatch(/token|parol|derīga/i)
+    }
+  })
+
   it('includes reasons only when given, and greets by name', () => {
-    expect(render('x', all[4]!).text).toContain('Iemesls: Nav dokumentu')
-    expect(render('x', all[5]!).text).not.toContain('Iemesls')
-    expect(render('x', all[6]!).text).toContain('Iemesls: Neskaidrs')
-    expect(render('x', all[8]!).text).toMatch(/^Labdien, Jānis!/)
-    expect(render('x', all[9]!).text).toMatch(/^Labdien!/)
-    expect(render('x', all[2]!).text).toContain('https://admin.dodarprieku.hagroup.lv/parole?token=tok')
+    expect(render('x', all[3]!).text).toContain('Iemesls: Nav dokumentu')
+    expect(render('x', all[4]!).text).not.toContain('Iemesls')
+    expect(render('x', all[5]!).text).toContain('Iemesls: Neskaidrs')
+    expect(render('x', all[7]!).text).toMatch(/^Labdien, Jānis!/)
+    expect(render('x', all[8]!).text).toMatch(/^Labdien!/)
   })
 })
 

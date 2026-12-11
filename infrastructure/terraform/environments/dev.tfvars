@@ -40,3 +40,8 @@ frame_origins = []
 # Google Analytics in the CSP (csp.tf). Prod only, together with the prod
 # Environment's VITE_GA_MEASUREMENT_ID variable.
 ga_enabled = false
+
+# Clerk sign-in (csp.tf, api.tf). Leave empty here: the key comes from the
+# GitHub Environment variable CLERK_PUBLISHABLE_KEY, which the infra workflow
+# passes as TF_VAR_clerk_publishable_key, so there is one source of truth.
+# clerk_publishable_key = ""

@@ -126,6 +126,10 @@ not on a deploy.
 Leave `apply` ticked. Unticking it plans without applying, which is the safe way
 to see what a change would do.
 
+Sign-in (Clerk) is off until the Environment variable `CLERK_PUBLISHABLE_KEY`
+is set; set it before this run, so the CSP and the API get the key with the
+first apply. See [`operations.md`](operations.md#clerk-setup).
+
 ### 4. Deploy
 
 **Actions → Build & Deploy Website → environment: `dev`.** Or just push to
@@ -251,6 +255,12 @@ first announcement, not after.
 If prod is an apex domain (`example.com`, exactly two labels), read
 [`dns.md`](dns.md) before starting. Apex domains cannot CNAME, and the fix is a
 DNS decision, not a Terraform one.
+
+Sign-in on prod needs a Clerk **production** instance on the production
+domain: its five CNAMEs at Zone.ee, its own Google OAuth client, Clerk Pro for
+SMS, and the prod Environment variable `CLERK_PUBLISHABLE_KEY` (`pk_live_...`).
+Until then prod runs with sign-in off. Every step:
+[`operations.md`](operations.md#clerk-setup).
 
 ## How a deploy works
 

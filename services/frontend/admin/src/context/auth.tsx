@@ -1,11 +1,15 @@
 /**
- * Who is logged in. Probes /auth/me once, accepts only role admin, and turns
- * any later 401 into "session expired" so the router sends the admin back to
- * the login page with that message.
+ * Who is signed in, as far as the portal is concerned. The session (Clerk, or
+ * the local Dev fallback) proves who the browser is; /auth/me says whether
+ * that email is an admin here. Any later 401 means the API stopped accepting
+ * the session: it is ended and the login page says so.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Me } from '@shared/contracts'
-import { client as defaultClient, ApiError, type Client } from '../lib/api'
+import { lv } from '../i18n/lv'
+import { client as defaultClient, isApiError, type Client } from '../lib/api'
+import { errorMessage } from '../lib/errors'
+import { useSession } from '../session/session'
 import { useApi } from './api'
 
 export type AuthNotice = 'expired' | 'loggedOut' | undefined
@@ -13,73 +17,105 @@ export type AuthNotice = 'expired' | 'loggedOut' | undefined
 export type AuthState =
   | { readonly status: 'checking' }
   | { readonly status: 'anonymous'; readonly notice: AuthNotice }
+  /** Signed in with Clerk, but not let in: not an admin, or the API refused or failed. */
+  | { readonly status: 'denied'; readonly email: string | undefined; readonly message: string; readonly canRetry: boolean }
   | { readonly status: 'admin'; readonly me: Me }
 
 interface AuthApi {
   readonly state: AuthState
-  readonly login: (email: string, password: string) => Promise<void>
-  readonly acceptSession: (me: Me) => void
   readonly logout: () => Promise<void>
+  readonly retry: () => void
 }
 
 const AuthContext = createContext<AuthApi | undefined>(undefined)
-
-/** Thrown by login when the credentials are right but the account is not an admin. */
-export class NotAdminError extends Error {
-  constructor() {
-    super('not_admin')
-    this.name = 'NotAdminError'
-  }
-}
 
 interface ProviderProps {
   readonly children: ReactNode
   readonly client?: Client
 }
 
+const deniedFor = (email: string | undefined, error: unknown): AuthState => {
+  if (isApiError(error) && (error.code === 'unauthorized' || error.code === 'forbidden')) {
+    return { status: 'denied', email, message: lv.auth.rejected, canRetry: false }
+  }
+  return { status: 'denied', email, message: errorMessage(error), canRetry: true }
+}
+
+/** The /auth/me answer for one signed-in email and attempt. */
+interface Probe {
+  readonly key: string
+  readonly state: AuthState
+}
+
 export const AuthProvider = ({ children, client = defaultClient }: ProviderProps) => {
   const api = useApi()
-  const [state, setState] = useState<AuthState>({ status: 'checking' })
+  const { status, email, getAuthorization, signOut } = useSession()
+  const [probe, setProbe] = useState<Probe | undefined>()
+  const [attempt, setAttempt] = useState(0)
+  const [notice, setNotice] = useState<AuthNotice>(undefined)
+  /** Set from logout or a 401 until the session reports signed out. */
+  const [ending, setEnding] = useState(false)
+  const key = `${email ?? ''}#${attempt}`
 
   useEffect(() => {
+    client.setAuthorization(getAuthorization)
+    return () => client.setAuthorization(undefined)
+  }, [client, getAuthorization])
+
+  useEffect(() => {
+    if (status !== 'signedIn') return
     let live = true
     api.me().then(
-      (me) => live && setState(me.role === 'admin' ? { status: 'admin', me } : { status: 'anonymous', notice: undefined }),
-      () => live && setState({ status: 'anonymous', notice: undefined }),
+      (me) => {
+        if (!live) return
+        setProbe({
+          key,
+          state:
+            me.role === 'admin'
+              ? { status: 'admin', me }
+              : { status: 'denied', email: me.email, message: lv.auth.notAdmin, canRetry: false },
+        })
+      },
+      (error: unknown) => {
+        if (live) setProbe({ key, state: deniedFor(email, error) })
+      },
     )
-    client.setUnauthorizedHandler(() => setState({ status: 'anonymous', notice: 'expired' }))
     return () => {
       live = false
-      client.setUnauthorizedHandler(undefined)
     }
-  }, [api, client])
+  }, [api, status, email, key])
 
-  const login = useCallback(
-    async (email: string, password: string) => {
-      const me = await api.login({ email: email.trim(), password })
-      if (me.role !== 'admin') {
-        await api.logout().catch((e: unknown) => console.warn('[auth] logout after non-admin login failed', e))
-        throw new NotAdminError()
+  const endSession = useCallback(
+    async (next: AuthNotice) => {
+      setNotice(next)
+      setEnding(true)
+      setProbe(undefined)
+      try {
+        await signOut()
+      } catch (error) {
+        console.warn('[auth] sign-out failed', error)
+      } finally {
+        setEnding(false)
       }
-      setState({ status: 'admin', me })
     },
-    [api],
+    [signOut],
   )
 
-  const acceptSession = useCallback((me: Me) => setState({ status: 'admin', me }), [])
+  useEffect(() => {
+    client.setUnauthorizedHandler(() => void endSession('expired'))
+    return () => client.setUnauthorizedHandler(undefined)
+  }, [client, endSession])
 
-  const logout = useCallback(async () => {
-    try {
-      await api.logout()
-    } catch (e) {
-      // The cookie may already be gone; the local state is cleared either way.
-      if (!(e instanceof ApiError)) throw e
-      console.warn('[auth] logout request failed', e.code)
-    }
-    setState({ status: 'anonymous', notice: 'loggedOut' })
-  }, [api])
+  const logout = useCallback(() => endSession('loggedOut'), [endSession])
+  const retry = useCallback(() => setAttempt((n) => n + 1), [])
 
-  const value = useMemo(() => ({ state, login, acceptSession, logout }), [state, login, acceptSession, logout])
+  const state = useMemo<AuthState>(() => {
+    if (status === 'loading') return { status: 'checking' }
+    if (status === 'signedOut' || ending) return { status: 'anonymous', notice }
+    return probe?.key === key ? probe.state : { status: 'checking' }
+  }, [status, ending, notice, probe, key])
+
+  const value = useMemo(() => ({ state, logout, retry }), [state, logout, retry])
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 

@@ -164,6 +164,8 @@ const edgePreview = (): Plugin => ({
 const CHUNK_GROUPS = [
   { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler|react-router|react-router-dom)[\\/]/, priority: 30 },
   { name: 'i18n', test: /node_modules[\\/](i18next|react-i18next|i18next-[\w-]+|html-parse-stringify|void-elements)[\\/]/, priority: 20 },
+  // Clerk and what only it uses: loaded after hydration (context/auth/ClerkHost), never by a page up front.
+  { name: 'clerk', test: /node_modules[\\/](@clerk|@tanstack[\\/]query-core|dequal|glob-to-regexp|js-cookie)[\\/]/, priority: 25 },
   { name: 'vendor', test: /node_modules[\\/]/, priority: 10 },
 ]
 

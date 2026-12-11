@@ -1,6 +1,7 @@
 /** Lambda entry: real AWS clients, configuration validated at cold start. */
 import { randomUUID } from 'node:crypto'
 import { SSMClient } from '@aws-sdk/client-ssm'
+import { createVerifier } from './auth/verifier'
 import { loadConfig } from './config'
 import type { Deps } from './deps'
 import { createLambdaHandler } from './lambda'
@@ -15,6 +16,7 @@ const log = createLogger({ service: 'dodarprieku-api' })
 const buildDeps = async (): Promise<Deps> => {
   const config = loadConfig(process.env)
   const secrets = await fetchSecrets(new SSMClient({}), config)
+  const depsLog = log.child({ environment: config.environment })
   return {
     repo: createDynamoRepository(config.tableName),
     storage: createS3Storage(config.mediaBucket),
@@ -23,7 +25,8 @@ const buildDeps = async (): Promise<Deps> => {
     secrets,
     now: () => new Date(),
     uuid: randomUUID,
-    log: log.child({ environment: config.environment }),
+    log: depsLog,
+    auth: createVerifier(config, depsLog),
   }
 }
 

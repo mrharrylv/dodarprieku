@@ -19,10 +19,9 @@ describe('wizard-steps', () => {
     expect(clampStep(40)).toBe(REVIEW_STEP)
   })
 
-  it('checks the login email and the terms', () => {
-    expect(validateReview({ accountEmail: '', acceptTerms: false })).toEqual({ accountEmail: 'required', acceptTerms: 'required' })
-    expect(validateReview({ accountEmail: 'nav-epasts', acceptTerms: true })).toEqual({ accountEmail: 'invalid' })
-    expect(validateReview({ accountEmail: ' a@b.lv ', acceptTerms: true })).toEqual({})
+  it('checks the terms, and nothing else: the account is the signed-in one', () => {
+    expect(validateReview({ acceptTerms: false })).toEqual({ acceptTerms: 'required' })
+    expect(validateReview({ acceptTerms: true })).toEqual({})
   })
 
   it('maps API errors back to the earliest step and strips the prefix', () => {
@@ -30,14 +29,14 @@ describe('wizard-steps', () => {
       errors: { needs: 'required', 'address.city': 'required' },
       step: 2,
     })
-    expect(mapSubmitErrors({ accountEmail: 'invalid' }).step).toBe(REVIEW_STEP)
+    expect(mapSubmitErrors({ acceptTerms: 'required' }).step).toBe(REVIEW_STEP)
     expect(mapSubmitErrors({}).step).toBe(REVIEW_STEP)
   })
 })
 
 describe('draft-storage', () => {
   afterEach(() => window.sessionStorage.clear())
-  const draft = { version: 1 as const, step: 3, form: VALID_FORM, accountEmail: 'a@b.lv' }
+  const draft = { version: 1 as const, step: 3, form: VALID_FORM }
 
   it('writes, reads back and clears the draft', () => {
     expect(writeDraft(draft)).toBe(true)
@@ -45,6 +44,51 @@ describe('draft-storage', () => {
     expect(readDraft()).toEqual(draft)
     clearDraft()
     expect(readDraft()).toBeNull()
+  })
+
+  it("keeps a claim's draft apart from a new registration's, and neither replaces the other", () => {
+    const claim = { ...draft, claimId: 'c-ulubele' }
+    writeDraft(claim)
+    expect(readDraft()).toBeNull()
+    expect(readDraft('c-other')).toBeNull()
+    expect(readDraft('c-ulubele')).toEqual(claim)
+    writeDraft(draft)
+    expect(readDraft('c-ulubele')).toEqual(claim)
+    expect(readDraft()).toEqual(draft)
+    const other = { ...draft, step: 1, claimId: 'c-other' }
+    writeDraft(other)
+    expect(readDraft('c-other')).toEqual(other)
+    expect(readDraft('c-ulubele')).toEqual(claim)
+    expect(readDraft()).toEqual(draft)
+  })
+
+  it('clears only the draft it is asked to', () => {
+    const claim = { ...draft, claimId: 'c-ulubele' }
+    writeDraft(draft)
+    writeDraft(claim)
+    clearDraft('c-ulubele')
+    expect(readDraft('c-ulubele')).toBeNull()
+    expect(readDraft()).toEqual(draft)
+    writeDraft(claim)
+    clearDraft()
+    expect(readDraft()).toBeNull()
+    expect(readDraft('c-ulubele')).toEqual(claim)
+    clearDraft('c-ulubele')
+    expect(window.sessionStorage.getItem(STORAGE_KEYS.registerDraft)).toBeNull()
+  })
+
+  it('reads a single draft stored by the page before drafts were kept per claim', () => {
+    const claim = { ...draft, claimId: 'c-ulubele' }
+    window.sessionStorage.setItem(STORAGE_KEYS.registerDraft, JSON.stringify(claim))
+    expect(readDraft('c-ulubele')).toEqual(claim)
+    writeDraft(draft)
+    expect(readDraft()).toEqual(draft)
+    expect(readDraft('c-ulubele')).toEqual(claim)
+  })
+
+  it('reads a draft written before sign-in moved to Clerk, dropping its login email', () => {
+    window.sessionStorage.setItem(STORAGE_KEYS.registerDraft, JSON.stringify({ ...draft, accountEmail: 'a@b.lv' }))
+    expect(readDraft()).toEqual(draft)
   })
 
   it('ignores a draft of another shape, or one that is not JSON', () => {
@@ -58,6 +102,8 @@ describe('draft-storage', () => {
     expect(isRegisterDraft(draft)).toBe(true)
     expect(isRegisterDraft({ ...draft, step: -1 })).toBe(false)
     expect(isRegisterDraft({ ...draft, version: 2 })).toBe(false)
+    expect(isRegisterDraft({ ...draft, claimId: '' })).toBe(false)
+    expect(isRegisterDraft({ ...draft, claimId: 7 })).toBe(false)
     expect(isRegisterDraft({ ...draft, form: { ...VALID_FORM, location: { lat: '1' } } })).toBe(false)
     expect(isRegisterDraft({ ...draft, form: { ...VALID_FORM, needs: [{ itemId: 'a' }] } })).toBe(false)
     expect(isRegisterDraft({ ...draft, form: { ...VALID_FORM, delivery: { ...VALID_FORM.delivery, post: null } } })).toBe(false)

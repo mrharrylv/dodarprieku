@@ -19,9 +19,26 @@ variable "ses_identity_domain" {
   default     = "hagroup.lv"
 }
 
+variable "clerk_publishable_key" {
+  type        = string
+  description = <<-EOT
+    Clerk's publishable key (pk_test_... on dev, pk_live_... on prod). Public:
+    it only names the Clerk frontend API host. Set from the GitHub Environment
+    variable CLERK_PUBLISHABLE_KEY as TF_VAR_clerk_publishable_key. The API
+    reads it to verify session tokens, and csp.tf lets the browser reach that
+    host. Empty: sign-in is off, the public map still works.
+  EOT
+  default     = ""
+
+  validation {
+    condition     = var.clerk_publishable_key == "" || can(regex("^pk_(test|live)_[A-Za-z0-9+/=_-]+$", var.clerk_publishable_key))
+    error_message = "clerk_publishable_key must be empty or a Clerk publishable key (pk_test_... or pk_live_...)."
+  }
+}
+
 variable "api_memory_mb" {
   type        = number
-  description = "Memory of the API function. scrypt password hashing is the heaviest thing it does."
+  description = "Memory of the API function."
   default     = 512
 }
 

@@ -6,24 +6,27 @@ import { call, createTestDeps, data, ORIGIN_VERIFY_HEADER, ORIGIN_VERIFY_SECRET,
 import { createApp } from './app'
 
 describe('invite-admin task', () => {
-  it('creates an admin and emails a link to the admin host that sets the password', async () => {
+  it('creates an admin and emails a link to the admin portal, to sign in with that email', async () => {
     const deps = createTestDeps()
     const res = await runTask(deps, { task: 'invite-admin', email: ' Harry@HAGroup.lv ' })
     expect(res).toEqual({ ok: true, data: { email: 'harry@hagroup.lv', created: true, mailSent: true } })
-    expect(await deps.repo.getAccount('harry@hagroup.lv')).toMatchObject({ role: 'admin', sessionVersion: 0 })
+    const account = await deps.repo.getAccount('harry@hagroup.lv')
+    expect(account).toMatchObject({ role: 'admin' })
+    expect(account).not.toHaveProperty('sessionVersion')
     const mail = deps.mailer.sent()[0]!
-    const token = /admin\.dodarprieku\.hagroup\.lv\/parole\?token=([\w-]+)/.exec(mail.text)?.[1]
-    expect(token).toBeTruthy()
+    expect(mail.to).toBe('harry@hagroup.lv')
+    expect(mail.text).toContain('https://admin.dodarprieku.hagroup.lv/\n')
+    expect(mail.text).toContain('šo pašu e-pasta adresi')
+    expect(mail.text).not.toMatch(/token|parol/i)
     const app = createApp(deps)
-    const set = await call(app, 'POST', '/auth/set-password', { body: { token, password: 'admin-parole-123' } })
-    expect(data(set)).toEqual({ email: 'harry@hagroup.lv', role: 'admin' })
+    expect(data(await call(app, 'GET', '/auth/me', { token: 'harry@hagroup.lv' }))).toEqual({ email: 'harry@hagroup.lv', role: 'admin' })
   })
 
   it('re-invites an existing admin, refuses charity emails and bad input', async () => {
     const deps = createTestDeps()
-    await putAccount(deps, { email: 'a@hagroup.lv', role: 'admin', sessionVersion: 3 })
+    await putAccount(deps, { email: 'a@hagroup.lv', role: 'admin', firstSignInAt: '2026-11-01T00:00:00.000Z' })
     expect(await runTask(deps, { task: 'invite-admin', email: 'a@hagroup.lv' })).toMatchObject({ ok: true, data: { created: false } })
-    expect((await deps.repo.getAccount('a@hagroup.lv'))?.sessionVersion).toBe(3)
+    expect((await deps.repo.getAccount('a@hagroup.lv'))?.firstSignInAt).toBe('2026-11-01T00:00:00.000Z')
     await putAccount(deps, { email: 'c@b.lv', role: 'charity', charityId: 'c1' })
     expect(await runTask(deps, { task: 'invite-admin', email: 'c@b.lv' })).toMatchObject({ ok: false })
     expect(await runTask(deps, { task: 'invite-admin', email: 'nope' })).toEqual({ ok: false, error: 'invalid email' })

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import type { APIGatewayProxyEventV2 } from 'aws-lambda'
-import { clearSessionCookie, parseCookies, sessionCookie } from './cookies'
 import { ApiError } from './errors'
 import { clientIp, fromEvent, stripApiPrefix, toResponse } from './event'
 import { matchRoute, route } from './router'
@@ -40,28 +39,14 @@ describe('router', () => {
   })
 })
 
-describe('cookies', () => {
-  it('parses pairs from several sources, first wins', () => {
-    expect(parseCookies(['a=1; b=2', 'a=3', 'junk', '=x', 'c= 4 '])).toEqual({ a: '1', b: '2', c: '4' })
-  })
-
-  it('builds the session cookie with and without Secure', () => {
-    expect(sessionCookie('tok', true)).toBe('dodar_session=tok; HttpOnly; Secure; SameSite=Strict; Path=/api; Max-Age=604800')
-    expect(sessionCookie('tok', false)).not.toContain('Secure')
-    expect(clearSessionCookie(true)).toContain('Max-Age=0')
-    expect(clearSessionCookie(false)).not.toContain('Secure')
-  })
-})
-
 const event = (overrides: Partial<APIGatewayProxyEventV2> = {}): APIGatewayProxyEventV2 =>
   ({
     version: '2.0',
     routeKey: '$default',
     rawPath: '/api/charities/c1/stats',
     rawQueryString: 'status=pending',
-    headers: { 'X-Dodar-Request': '1', 'x-forwarded-for': '1.1.1.1, 9.9.9.9' },
+    headers: { 'X-Dodar-Request': '1', 'x-forwarded-for': '1.1.1.1, 9.9.9.9', Authorization: 'Bearer abc' },
     queryStringParameters: { status: 'pending' },
-    cookies: ['dodar_session=abc'],
     isBase64Encoded: false,
     body: '{"a":1}',
     requestContext: { http: { method: 'post', path: '/api/charities/c1/stats', sourceIp: '8.8.8.8' }, requestId: 'r-1' },
@@ -81,20 +66,18 @@ describe('event mapping', () => {
       method: 'POST',
       path: '/charities/c1/stats',
       query: { status: 'pending' },
-      cookies: { dodar_session: 'abc' },
       body: '{"a":1}',
       ip: '9.9.9.9',
       requestId: 'r-1',
     })
     expect(req.headers['x-dodar-request']).toBe('1')
+    expect(req.headers.authorization).toBe('Bearer abc')
+    expect(req).not.toHaveProperty('cookies')
   })
 
-  it('decodes a base64 body and reads a cookie header', () => {
-    const req = fromEvent(
-      event({ body: Buffer.from('hello').toString('base64'), isBase64Encoded: true, cookies: undefined, headers: { cookie: 'x=1' } } as never),
-    )
+  it('decodes a base64 body', () => {
+    const req = fromEvent(event({ body: Buffer.from('hello').toString('base64'), isBase64Encoded: true, headers: {} } as never))
     expect(req.body).toBe('hello')
-    expect(req.cookies).toEqual({ x: '1' })
     expect(req.ip).toBe('8.8.8.8')
   })
 
@@ -112,11 +95,11 @@ describe('event mapping', () => {
     expect(clientIp({ 'x-forwarded-for': ' , ' }, 's')).toBe('s')
   })
 
-  it('builds a JSON response with cookies only when present', () => {
-    const res = toResponse({ status: 201, body: { ok: true }, cookies: ['a=1'] })
-    expect(res).toMatchObject({ statusCode: 201, body: '{"ok":true}', cookies: ['a=1'] })
+  it('builds a JSON response that sets no cookie', () => {
+    const res = toResponse({ status: 201, body: { ok: true } })
+    expect(res).toMatchObject({ statusCode: 201, body: '{"ok":true}' })
     expect(res.headers?.['cache-control']).toBe('no-store')
-    expect(toResponse({ status: 200, body: {} }).cookies).toBeUndefined()
+    expect(res.cookies).toBeUndefined()
   })
 })
 

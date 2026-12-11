@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom'
 import { App } from './App'
 import { AuthProvider } from './context/auth'
 import { ToastProvider } from './context/toast'
+import { SessionRoot } from './session/SessionRoot'
 import './index.css'
 
 const root = document.getElementById('root')
@@ -13,9 +14,11 @@ createRoot(root).render(
   <StrictMode>
     <BrowserRouter>
       <ToastProvider>
-        <AuthProvider>
-          <App />
-        </AuthProvider>
+        <SessionRoot>
+          <AuthProvider>
+            <App />
+          </AuthProvider>
+        </SessionRoot>
       </ToastProvider>
     </BrowserRouter>
   </StrictMode>,

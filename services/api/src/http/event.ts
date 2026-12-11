@@ -2,7 +2,6 @@
  * API Gateway HTTP API (payload 2.0) <-> ApiRequest / ApiResult.
  */
 import type { APIGatewayProxyEventV2, APIGatewayProxyStructuredResultV2 } from 'aws-lambda'
-import { parseCookies } from './cookies'
 import type { ApiRequest, ApiResult } from './types'
 
 const API_PREFIX = '/api'
@@ -40,7 +39,6 @@ export const clientIp = (headers: Readonly<Record<string, string>>, sourceIp: st
 
 export const fromEvent = (event: APIGatewayProxyEventV2): ApiRequest => {
   const headers = lowerHeaders(event.headers)
-  const cookieSources = [...(event.cookies ?? []), ...(headers.cookie ? [headers.cookie] : [])]
   const body = event.body === undefined ? '' : event.isBase64Encoded ? Buffer.from(event.body, 'base64').toString('utf8') : event.body
   return {
     method: event.requestContext.http.method.toUpperCase(),
@@ -49,7 +47,6 @@ export const fromEvent = (event: APIGatewayProxyEventV2): ApiRequest => {
       Object.entries(event.queryStringParameters ?? {}).flatMap(([k, v]) => (v === undefined ? [] : [[k, v]])),
     ),
     headers,
-    cookies: parseCookies(cookieSources),
     body,
     ip: clientIp(headers, event.requestContext.http.sourceIp),
     requestId: event.requestContext.requestId,
@@ -66,5 +63,4 @@ export const toResponse = (result: ApiResult): APIGatewayProxyStructuredResultV2
   statusCode: result.status,
   headers: { ...BASE_HEADERS },
   body: JSON.stringify(result.body),
-  ...(result.cookies && result.cookies.length > 0 ? { cookies: [...result.cookies] } : {}),
 })

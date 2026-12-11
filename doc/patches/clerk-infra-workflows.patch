@@ -1,0 +1,76 @@
+diff --git a/.github/workflows/infra-cloudfront-toggle.yaml b/.github/workflows/infra-cloudfront-toggle.yaml
+index 7dbb2c6..42e4f19 100644
+--- a/.github/workflows/infra-cloudfront-toggle.yaml
++++ b/.github/workflows/infra-cloudfront-toggle.yaml
+@@ -84,6 +84,9 @@ jobs:
+         env:
+           ZONE_USERNAME: ${{ secrets.ZONE_USERNAME }}
+           ZONE_API_KEY: ${{ secrets.ZONE_API_KEY }}
++          # Without it the toggle would plan sign-in off and strip the Clerk
++          # hosts from the CSP.
++          TF_VAR_clerk_publishable_key: ${{ vars.CLERK_PUBLISHABLE_KEY }}
+         run: |
+           terraform apply \
+             -var-file="environments/${{ github.event.inputs.environment }}.tfvars" \
+diff --git a/.github/workflows/infra-destroy.yaml b/.github/workflows/infra-destroy.yaml
+index 0e60f38..a8c26bb 100644
+--- a/.github/workflows/infra-destroy.yaml
++++ b/.github/workflows/infra-destroy.yaml
+@@ -91,6 +91,8 @@ jobs:
+         env:
+           ZONE_USERNAME: ${{ secrets.ZONE_USERNAME }}
+           ZONE_API_KEY: ${{ secrets.ZONE_API_KEY }}
++          # Same inputs as the apply, so the destroy plans the same resources.
++          TF_VAR_clerk_publishable_key: ${{ vars.CLERK_PUBLISHABLE_KEY }}
+         run: |
+           terraform destroy \
+             -var-file="environments/${{ github.event.inputs.environment }}.tfvars" \
+diff --git a/.github/workflows/infra.yaml b/.github/workflows/infra.yaml
+index 5ca652e..ae75398 100644
+--- a/.github/workflows/infra.yaml
++++ b/.github/workflows/infra.yaml
+@@ -98,6 +98,11 @@ jobs:
+ 
+       - name: Terraform Plan
+         working-directory: ${{ env.TF_WORKING_DIR }}
++        # Clerk sign-in: the API verifies session tokens against this key and
++        # csp.tf opens the Clerk hosts. Empty plans sign-in off. The apply
++        # reuses this plan file, so the key is needed here only.
++        env:
++          TF_VAR_clerk_publishable_key: ${{ vars.CLERK_PUBLISHABLE_KEY }}
+         run: |
+           terraform plan \
+             -var-file="environments/${{ github.event.inputs.environment }}.tfvars" \
+diff --git a/.github/tests/clerk-key-workflows.test.sh b/.github/tests/clerk-key-workflows.test.sh
+new file mode 100644
+index 0000000..d17445a
+--- /dev/null
++++ b/.github/tests/clerk-key-workflows.test.sh
+@@ -0,0 +1,27 @@
++#!/usr/bin/env bash
++# Every workflow that runs terraform plan, apply or destroy must pass the
++# Environment variable CLERK_PUBLISHABLE_KEY as TF_VAR_clerk_publishable_key.
++# Without it Terraform plans with "", the API turns sign-in off and csp.tf
++# leaves out the Clerk hosts, while the site and admin builds still ship the
++# key: nobody can sign in on the deployed environment.
++set -uo pipefail
++. "$(dirname "$0")/assert.sh"
++
++LINE='TF_VAR_clerk_publishable_key: ${{ vars.CLERK_PUBLISHABLE_KEY }}'
++
++echo "clerk publishable key reaches Terraform"
++for wf in infra.yaml infra-cloudfront-toggle.yaml infra-destroy.yaml; do
++  FILE="$REPO_ROOT/.github/workflows/$wf"
++  if grep -qF "$LINE" "$FILE"; then ok "$wf passes TF_VAR_clerk_publishable_key"
++  else bad "$wf passes TF_VAR_clerk_publishable_key" "line missing"; fi
++done
++
++# Every workflow file that calls terraform plan/apply/destroy is covered above.
++for FILE in "$REPO_ROOT"/.github/workflows/*.yaml; do
++  if grep -Eq 'terraform (plan|apply|destroy)' "$FILE"; then
++    if grep -qF "$LINE" "$FILE"; then ok "$(basename "$FILE") (runs terraform) passes the key"
++    else bad "$(basename "$FILE") (runs terraform) passes the key" "line missing"; fi
++  fi
++done
++
++finish

@@ -6,10 +6,23 @@
   "title": "Mans konts",
   "loading": "Ielādē...",
   "retry": "Mēģināt vēlreiz",
+  "signIn": {
+    "intro": "Piesakieties ar Google, e-pasta kodu vai SMS kodu. Ja konta vēl nav, tas tiks izveidots tajā pašā solī.",
+    "unavailable": {
+      "title": "Pieslēgšanās šobrīd nav pieejama",
+      "body": "Lūdzu, mēģiniet vēlāk. Ja tas atkārtojas, rakstiet mums."
+    },
+    "dev": {
+      "title": "Izstrādes pieslēgšanās",
+      "body": "Šī forma ir tikai izstrādes serverī. Ierakstiet jebkuru e-pastu, un lokālais API jūs pazīs ar to.",
+      "email": "E-pasts",
+      "submit": "Pieteikties",
+      "invalid": "Ievadiet derīgu e-pasta adresi."
+    }
+  },
   "signedInAs": "Pieteicies kā {{email}}",
   "logout": "Iziet",
   "loggingOut": "Iziet...",
-  "logoutFailed": "Neizdevās iziet no konta",
   "failures": {
     "rate_limited": "Pārāk daudz mēģinājumu īsā laikā. Lūdzu, pagaidiet un mēģiniet vēlreiz.",
     "network": "Neizdevās sazināties ar serveri. Pārbaudiet interneta savienojumu.",
@@ -22,49 +35,7 @@
   },
   "notCharity": {
     "title": "Šis nav organizācijas konts",
-    "body": "Jūs esat pieteicies kā {{email}}, bet šai adresei nav piesaistīta neviena organizācija. Izejiet un piesakieties ar organizācijas e-pastu."
-  },
-  "login": {
-    "title": "Pieteikties",
-    "intro": "Pieteikšanās organizācijām, kuru pieteikums ir apstiprināts.",
-    "email": "E-pasts",
-    "password": "Parole",
-    "submit": "Pieteikties",
-    "submitting": "Piesakās...",
-    "forgot": "Aizmirsāt paroli?",
-    "notRegistered": "Jūsu organizācija vēl nav kartē?",
-    "register": "Kļūt par saņēmēju",
-    "errors": {
-      "emailRequired": "Ierakstiet e-pastu.",
-      "emailInvalid": "Ievadiet derīgu e-pasta adresi.",
-      "passwordRequired": "Ierakstiet paroli."
-    },
-    "failures": {
-      "unauthorized": {
-        "title": "Nepareizs e-pasts vai parole",
-        "body": "Pārbaudiet abus laukus. Ja paroli neatceraties, varat iestatīt jaunu."
-      },
-      "rate_limited": {
-        "title": "Pārāk daudz mēģinājumu",
-        "body": "Drošības nolūkos pieteikšanās uz brīdi ir apturēta. Mēģiniet vēlreiz pēc 15 minūtēm."
-      },
-      "network": {
-        "title": "Nav savienojuma ar serveri",
-        "body": "Pārbaudiet interneta savienojumu un mēģiniet vēlreiz."
-      },
-      "timeout": {
-        "title": "Serveris neatbildēja laikā",
-        "body": "Lūdzu, pēc brīža mēģiniet vēlreiz."
-      },
-      "server": {
-        "title": "Serverī radās kļūda",
-        "body": "Tā nav jūsu vaina. Lūdzu, mēģiniet vēlreiz pēc dažām minūtēm."
-      },
-      "generic": {
-        "title": "Pieteikties neizdevās",
-        "body": "Lūdzu, mēģiniet vēlreiz."
-      }
-    }
+    "body": "Jūs esat pieteicies kā {{email}}. Šis ir administratora konts, un tam nav organizācijas lapas. Izejiet un piesakieties ar organizācijas e-pastu."
   },
   "status": {
     "pending": {
@@ -178,57 +149,13 @@
     "submit": "Pieprasīt abonentu sarakstu",
     "sending": "Sūta..."
   },
-  "setPassword": {
-    "meta": {
-      "title": "Paroles iestatīšana",
-      "description": "Iestatiet sava Dod ar prieku konta paroli, lai pieteiktos un pārvaldītu savas iestādes lapu."
-    },
-    "title": "Paroles iestatīšana",
-    "intro": "Izvēlieties paroli ar vismaz {{min}} zīmēm. Pēc tam uzreiz nonāksiet savā kontā.",
-    "password": "Jaunā parole",
-    "repeat": "Atkārtojiet paroli",
-    "hint": "Vismaz {{min}} zīmes. Garāka frāze ir drošāka par sarežģītu vārdu.",
-    "submit": "Saglabāt paroli",
-    "submitting": "Saglabā...",
-    "tryAgain": "Parole nav saglabāta. Mēģiniet vēlreiz.",
-    "errors": {
-      "required": "Ierakstiet paroli.",
-      "too_short": "Parolei jābūt vismaz {{min}} zīmes garai.",
-      "too_long": "Parole ir par garu: ne vairāk kā {{max}} zīmes.",
-      "mismatch": "Paroles nesakrīt."
-    },
-    "strength": {
-      "too_short": "Vēl par īsu: vajag vismaz {{min}} zīmes.",
-      "weak": "Vāja parole",
-      "fair": "Pieņemama parole",
-      "good": "Laba parole",
-      "strong": "Ļoti laba parole"
-    },
-    "tokenInvalid": {
-      "title": "Saite vairs nav derīga",
-      "body": "Saite ir jau izmantota vai tās derīguma termiņš beidzies. Pieprasiet jaunu saiti, un mēs to nosūtīsim e-pastā.",
-      "link": "Pieprasīt jaunu saiti"
-    }
+  "noAccount": {
+    "title": "Jums vēl nav organizācijas",
+    "body": "Jūs esat pieteicies kā {{email}}, bet šai adresei kartē vēl nav piesaistīta neviena organizācija. Reģistrējiet savu organizāciju vai pieprasiet esošu profilu, vai arī izejiet un piesakieties ar citu kontu.",
+    "register": "Reģistrēt organizāciju"
   },
-  "forgotPassword": {
-    "meta": {
-      "title": "Aizmirsta parole",
-      "description": "Saņemiet e-pastā saiti, lai iestatītu jaunu Dod ar prieku konta paroli."
-    },
-    "title": "Aizmirsta parole",
-    "intro": "Ierakstiet sava konta e-pastu, un mēs nosūtīsim saiti jaunas paroles iestatīšanai.",
-    "email": "E-pasts",
-    "submit": "Nosūtīt saiti",
-    "submitting": "Sūta...",
-    "tryAgain": "Saite nav nosūtīta. Mēģiniet vēlreiz.",
-    "errors": {
-      "required": "Ierakstiet e-pastu.",
-      "invalid": "Ievadiet derīgu e-pasta adresi."
-    },
-    "done": {
-      "title": "Pārbaudiet e-pastu",
-      "body": "Ja šai adresei ir konts, pēc dažām minūtēm saņemsiet vēstuli ar saiti. Saite derīga vienu stundu."
-    },
-    "back": "Atpakaļ uz pieteikšanos"
+  "rejected": {
+    "title": "Pieteikšanos neizdevās apstiprināt",
+    "body": "Serveris nepieņēma jūsu pieteikšanos. Izejiet un piesakieties vēlreiz."
   }
 }

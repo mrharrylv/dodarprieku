@@ -3,7 +3,7 @@ import type { RouteDef } from './http/context'
 import { route, type Route } from './http/router'
 import { getAccount, getAccountPledges, postListRequest, putAccountProfile } from './handlers/account'
 import { UPLOAD_BODY_MAX, postApplication, postUpload } from './handlers/applications'
-import { getMe, postForgot, postLogin, postLogout, postSetPassword } from './handlers/auth'
+import { getMe } from './handlers/auth'
 import { deleteAdminCharity, getAdminCharity, listAdminCharities, putAdminProfile } from './handlers/admin-charities'
 import { listAdminPledges, listCharitySubscribers, listListRequests, listSubscribers, markListRequestDone } from './handlers/admin-lists'
 import {
@@ -28,11 +28,7 @@ export const ROUTES: readonly Route<RouteDef>[] = [
   r('POST /applications', postApplication),
   r('POST /uploads', postUpload, UPLOAD_BODY_MAX),
 
-  r('POST /auth/login', postLogin),
-  r('POST /auth/logout', postLogout),
   r('GET /auth/me', getMe),
-  r('POST /auth/set-password', postSetPassword),
-  r('POST /auth/forgot', postForgot),
 
   r('GET /account', getAccount),
   r('PUT /account/profile', putAccountProfile),

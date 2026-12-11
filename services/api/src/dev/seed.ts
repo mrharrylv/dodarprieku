@@ -9,7 +9,6 @@
 import { needKey } from '../../../shared/src/catalog'
 import type { CharityProfile } from '../../../shared/src/contracts'
 import { validateProfile } from '../../../shared/src/validate'
-import { hashPassword } from '../auth/password'
 import type { Deps } from '../deps'
 import { publishSnapshot } from '../domain/effects'
 import { applyDemoNeeds } from '../domain/demo-needs'
@@ -22,7 +21,6 @@ import { CACHE_IMMUTABLE, mediaObjectKey } from '../storage/types'
 import { solidPng } from './png'
 import { APPROVED_SAMPLES, PENDING_SAMPLES, type Sample } from './sample-data'
 
-export const DEV_PASSWORD = 'dev-password-123'
 export const DEV_ADMIN_EMAIL = 'admin@example.com'
 export const DEV_CHARITY_EMAIL = 'charity@example.com'
 
@@ -96,7 +94,6 @@ export interface SeedOptions {
 
 export const seedDev = async (deps: Deps, opts: SeedOptions = {}): Promise<void> => {
   const now = deps.now().toISOString()
-  const passwordHash = await hashPassword(DEV_PASSWORD)
   const approved = []
   for (const [i, s] of APPROVED_SAMPLES.entries()) {
     const email = i === 0 ? DEV_CHARITY_EMAIL : `konts@${s.slugHint}.example.com`
@@ -110,10 +107,10 @@ export const seedDev = async (deps: Deps, opts: SeedOptions = {}): Promise<void>
     await addPledges(deps, first.id, first.profile)
     await deps.repo.upsertSubscriber({ email: 'janis@example.com', name: 'Jānis', charityId: first.id, general: true, consentAt: now, source: 'pledge' })
     await deps.repo.putAccount({
-      email: DEV_CHARITY_EMAIL, role: 'charity', charityId: first.id, passwordHash, sessionVersion: 0, createdAt: now, updatedAt: now,
+      email: DEV_CHARITY_EMAIL, role: 'charity', charityId: first.id, createdAt: now, updatedAt: now,
     })
   }
-  await deps.repo.putAccount({ email: DEV_ADMIN_EMAIL, role: 'admin', passwordHash, sessionVersion: 0, createdAt: now, updatedAt: now })
+  await deps.repo.putAccount({ email: DEV_ADMIN_EMAIL, role: 'admin', createdAt: now, updatedAt: now })
   if (opts.imported && opts.imported.length > 0) {
     await importCharities(deps, deps.log, opts.imported)
     const demo = opts.demoNeeds

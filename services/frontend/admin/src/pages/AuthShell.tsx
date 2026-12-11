@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { BrandMark } from '../components/BrandMark'
 import { lv } from '../i18n/lv'
 
-/** The centred card the login and set-password pages share. */
+/** The centred card around the sign-in. */
 export const AuthShell = ({ title, intro, children }: { readonly title: string; readonly intro: string; readonly children: ReactNode }) => (
   <main className="flex min-h-screen items-center justify-center px-4 py-10">
     <div className="w-full max-w-sm rounded-[var(--radius-lg)] border border-[var(--border-subtle)] bg-[var(--surface-raised)] p-6 shadow-[var(--shadow-card)]">

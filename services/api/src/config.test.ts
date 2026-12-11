@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { GetParameterCommand, SSMClient } from '@aws-sdk/client-ssm'
 import { mockClient } from 'aws-sdk-client-mock'
-import { ConfigError, addressOf, isAllowedOrigin, loadConfig } from './config'
+import { ConfigError, addressOf, clerkFapiHostOf, isAllowedOrigin, loadConfig } from './config'
 import { createLogger, maskEmail, errorFields } from './log'
 import { cacheOnce, fetchSecrets, parseNotifyEmail } from './secrets'
 import { testConfig } from './test/helpers'
@@ -57,6 +57,27 @@ describe('config', () => {
     expect(loadConfig({ ...ENV, ENVIRONMENT: 'local', PUBLIC_ORIGIN: 'http://localhost:5173' }).isLocal).toBe(true)
   })
 
+  it('reads an optional Clerk publishable key and the Frontend API host inside it', () => {
+    expect(loadConfig(ENV)).toMatchObject({ clerkPublishableKey: '', clerkFapiHost: '' })
+    const key = `pk_test_${Buffer.from('clerk.dodarprieku.hagroup.lv$').toString('base64')}`
+    expect(loadConfig({ ...ENV, CLERK_PUBLISHABLE_KEY: ` ${key} ` })).toMatchObject({
+      clerkPublishableKey: key,
+      clerkFapiHost: 'clerk.dodarprieku.hagroup.lv',
+    })
+    expect(() => loadConfig({ ...ENV, CLERK_PUBLISHABLE_KEY: 'sk_test_abc' })).toThrow(/CLERK_PUBLISHABLE_KEY/)
+  })
+
+  it('accepts only pk_test_ / pk_live_ keys that name a host followed by $', () => {
+    const enc = (s: string) => Buffer.from(s).toString('base64')
+    expect(clerkFapiHostOf(`pk_live_${enc('Clerk.Example.com$')}`)).toBe('clerk.example.com')
+    expect(clerkFapiHostOf(`pk_test_${enc('happy-fox-12.clerk.accounts.dev$')}`)).toBe('happy-fox-12.clerk.accounts.dev')
+    expect(clerkFapiHostOf(`pk_test_${enc('clerk.example.com')}`)).toBeUndefined()
+    expect(clerkFapiHostOf(`pk_test_${enc('localhost$')}`)).toBeUndefined()
+    expect(clerkFapiHostOf(`pk_test_${enc('evil.com/path$')}`)).toBeUndefined()
+    expect(clerkFapiHostOf(`pk_prod_${enc('clerk.example.com$')}`)).toBeUndefined()
+    expect(clerkFapiHostOf('pk_test_')).toBeUndefined()
+  })
+
   it('extracts the reply address', () => {
     expect(addressOf('Dod ar prieku <info@hagroup.lv>')).toBe('info@hagroup.lv')
     expect(addressOf(' info@hagroup.lv ')).toBe('info@hagroup.lv')
@@ -76,18 +97,18 @@ beforeEach(() => ssm.reset())
 describe('secrets', () => {
   const secret = 'x'.repeat(40)
 
-  it('reads the decrypted session secret and the notify address', async () => {
+  it('reads the decrypted IP hash key and the notify address', async () => {
     ssm.on(GetParameterCommand, { Name: '/s' }).resolves({ Parameter: { Value: ` ${secret} ` } })
     ssm.on(GetParameterCommand, { Name: '/n' }).resolves({ Parameter: { Value: 'admin@hagroup.lv' } })
     const config = { ...loadConfig(ENV), sessionSecretParam: '/s', adminNotifyEmailParam: '/n' }
-    expect(await fetchSecrets(new SSMClient({}), config)).toEqual({ sessionSecret: secret, adminNotifyEmail: 'admin@hagroup.lv' })
+    expect(await fetchSecrets(new SSMClient({}), config)).toEqual({ ipHashKey: secret, adminNotifyEmail: 'admin@hagroup.lv' })
     expect(ssm.commandCalls(GetParameterCommand)[0]!.args[0].input).toEqual({ Name: '/s', WithDecryption: true })
   })
 
   it('skips the notify parameter when unset, and refuses a short secret', async () => {
     ssm.on(GetParameterCommand).resolves({ Parameter: { Value: secret } })
     const config = { ...loadConfig(ENV), sessionSecretParam: '/s' }
-    expect(await fetchSecrets(new SSMClient({}), config)).toEqual({ sessionSecret: secret })
+    expect(await fetchSecrets(new SSMClient({}), config)).toEqual({ ipHashKey: secret })
     expect(ssm.commandCalls(GetParameterCommand)).toHaveLength(1)
     ssm.on(GetParameterCommand).resolves({})
     await expect(fetchSecrets(new SSMClient({}), config)).rejects.toThrow(/shorter/)

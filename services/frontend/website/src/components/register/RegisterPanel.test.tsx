@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { STORAGE_KEYS } from '@/config/site'
 import { fail, mockApi, ok } from '@/components/profile-editor/fetch-mock'
 import { VALID_FORM } from '@/components/profile-editor/fixtures'
+import { signedInAs, signedOut } from '@/test/auth'
 import { renderWithProviders } from '@/test/render'
 import { RegisterPanel } from './RegisterPanel'
 
@@ -59,9 +60,9 @@ describe('RegisterPanel', () => {
     expect(screen.getByText('Izvēlieties juridisko formu.')).toBeInTheDocument()
   })
 
-  it('walks all six steps and submits the application', async () => {
+  it('walks all six steps and submits the application as the signed-in person', async () => {
     const api = mockApi({ 'POST /api/applications': ok({ id: 'app1' }) })
-    renderWithProviders(<RegisterPanel />)
+    renderWithProviders(<RegisterPanel />, { auth: signedInAs('anna@ulubele.lv') })
 
     fillOrganization()
     next()
@@ -94,7 +95,11 @@ describe('RegisterPanel', () => {
     next()
     await stepHeading('Pārskats un iesniegšana')
 
-    expect(field(/^Pieteikšanās e-pasts/)).toHaveValue('anna@ulubele.lv')
+    // No email to type: the account is the one signed in, and another can be used instead.
+    expect(screen.queryByLabelText(/^Pieteikšanās e-pasts/)).toBeNull()
+    expect(screen.getByText('Pieteiksieties kā anna@ulubele.lv')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Lietot citu kontu' })).toBeInTheDocument()
+    expect(screen.queryByTestId('sign-in')).toBeNull()
     expect(screen.getByText('Patversme Ulubele')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /^Iesniegt pieteikumu/ }))
     expect(await screen.findByText('Lai iesniegtu pieteikumu, jāpiekrīt lietošanas noteikumiem.')).toBeInTheDocument()
@@ -104,12 +109,14 @@ describe('RegisterPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Iesniegt pieteikumu/ }))
 
     expect(await screen.findByRole('heading', { name: 'Paldies! Pieteikums saņemts.' })).toBeInTheDocument()
-    expect(screen.getByText(/saņemsiet e-pastu ar saiti paroles izveidei/)).toBeInTheDocument()
+    expect(screen.getByText(/piesakieties ar to pašu kontu/)).toBeInTheDocument()
+    expect(screen.getByText('Paziņojumu nosūtīsim uz anna@ulubele.lv.')).toBeInTheDocument()
+    expect(screen.queryByText(/parol/i)).toBeNull()
     const init = api.mock.calls[0]?.[1]
     expect(init?.headers).toMatchObject({ 'x-dodar-request': '1' })
     const body = JSON.parse(String(init?.body))
+    expect(body).not.toHaveProperty('accountEmail')
     expect(body).toMatchObject({
-      accountEmail: 'anna@ulubele.lv',
       acceptTerms: true,
       profile: {
         category: 'dzivnieku-patversme',
@@ -138,7 +145,7 @@ describe('RegisterPanel', () => {
   it('restores the session draft, and can start over', async () => {
     window.sessionStorage.setItem(
       STORAGE_KEYS.registerDraft,
-      JSON.stringify({ version: 1, step: 4, form: VALID_FORM, accountEmail: '' }),
+      JSON.stringify({ version: 1, step: 4, form: VALID_FORM }),
     )
     renderWithProviders(<RegisterPanel />)
     expect(await stepHeading('Saņemšana')).toBeInTheDocument()
@@ -149,7 +156,7 @@ describe('RegisterPanel', () => {
   })
 
   it('asks before a category change clears the ticked needs', async () => {
-    window.sessionStorage.setItem(STORAGE_KEYS.registerDraft, JSON.stringify({ version: 1, step: 1, form: VALID_FORM, accountEmail: '' }))
+    window.sessionStorage.setItem(STORAGE_KEYS.registerDraft, JSON.stringify({ version: 1, step: 1, form: VALID_FORM }))
     renderWithProviders(<RegisterPanel />)
     await stepHeading('Par jums')
     fireEvent.click(screen.getByRole('radio', { name: /Bērnu nams/ }))
@@ -169,15 +176,16 @@ describe('RegisterPanel', () => {
 
   it.each([
     [fail(429, 'rate_limited'), 'Pārāk daudz pieteikumu īsā laikā'],
-    [fail(409, 'conflict'), 'Šāds pieteikums jau ir saņemts'],
+    [fail(409, 'conflict'), 'Šim kontam jau ir organizācija'],
+    [fail(401, 'unauthorized'), 'Vispirms piesakieties'],
     [fail(500, 'server'), 'Serverī radās kļūda'],
     ['network' as const, 'Neizdevās sazināties ar serveri'],
     [fail(403, 'forbidden'), 'Pieteikumu neizdevās iesniegt'],
   ])('shows its own copy for a failed submit (%j)', async (reply, title) => {
     mockApi({ 'POST /api/applications': reply })
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    window.sessionStorage.setItem(STORAGE_KEYS.registerDraft, JSON.stringify({ version: 1, step: 5, form: VALID_FORM, accountEmail: 'a@b.lv' }))
-    renderWithProviders(<RegisterPanel />)
+    window.sessionStorage.setItem(STORAGE_KEYS.registerDraft, JSON.stringify({ version: 1, step: 5, form: VALID_FORM }))
+    renderWithProviders(<RegisterPanel />, { auth: signedInAs('a@b.lv') })
     await stepHeading('Pārskats un iesniegšana')
     fireEvent.click(screen.getByRole('checkbox', { name: /Esmu iepazinies/ }))
     fireEvent.click(screen.getByRole('button', { name: /^Iesniegt pieteikumu/ }))
@@ -187,13 +195,69 @@ describe('RegisterPanel', () => {
 
   it('sends the person back to the step the API rejected', async () => {
     mockApi({ 'POST /api/applications': fail(400, 'validation', { 'profile.organization.regNumber': 'invalid' }) })
-    window.sessionStorage.setItem(STORAGE_KEYS.registerDraft, JSON.stringify({ version: 1, step: 5, form: VALID_FORM, accountEmail: 'a@b.lv' }))
-    renderWithProviders(<RegisterPanel />)
+    window.sessionStorage.setItem(STORAGE_KEYS.registerDraft, JSON.stringify({ version: 1, step: 5, form: VALID_FORM }))
+    renderWithProviders(<RegisterPanel />, { auth: signedInAs('a@b.lv') })
     await stepHeading('Pārskats un iesniegšana')
     await userEvent.click(screen.getByRole('checkbox', { name: /Esmu iepazinies/ }))
     await userEvent.click(screen.getByRole('button', { name: /^Iesniegt pieteikumu/ }))
     await stepHeading('Organizācija')
     await waitFor(() => expect(field(/^Reģistrācijas numurs/)).toHaveFocus())
     expect(screen.getByText(/Numurā var būt tikai cipari/)).toBeInTheDocument()
+  })
+
+  it('points a 409 at the account the person already has', async () => {
+    mockApi({ 'POST /api/applications': fail(409, 'conflict') })
+    window.sessionStorage.setItem(STORAGE_KEYS.registerDraft, JSON.stringify({ version: 1, step: 5, form: VALID_FORM }))
+    renderWithProviders(<RegisterPanel />, { auth: signedInAs('a@b.lv') })
+    await stepHeading('Pārskats un iesniegšana')
+    fireEvent.click(screen.getByRole('checkbox', { name: /Esmu iepazinies/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Iesniegt pieteikumu/ }))
+    expect(await screen.findByRole('link', { name: 'Atvērt Mans konts' })).toHaveAttribute('href', '/konts')
+  })
+})
+
+describe('RegisterPanel, signed out at the last step', () => {
+  afterEach(() => window.sessionStorage.clear())
+
+  it('can be browsed signed out, and puts the sign-in under the form, outside it', async () => {
+    const api = mockApi({})
+    window.sessionStorage.setItem(STORAGE_KEYS.registerDraft, JSON.stringify({ version: 1, step: 5, form: VALID_FORM }))
+    renderWithProviders(<RegisterPanel />, { auth: signedOut() })
+    await stepHeading('Pārskats un iesniegšana')
+    const signIn = screen.getByTestId('sign-in')
+    // A form inside the wizard's form would hand its submit to the wizard.
+    expect(signIn.closest('form')).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Piesakieties, lai iesniegtu' })).toBeInTheDocument()
+    expect(screen.getByText(/Lai iesniegtu pieteikumu, piesakieties zemāk/)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /Esmu iepazinies/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Iesniegt pieteikumu/ }))
+    expect(await screen.findByText('Vispirms piesakieties')).toBeInTheDocument()
+    expect(api).not.toHaveBeenCalled()
+    // The draft stays for when the sign-in comes back (Google's redirect).
+    expect(window.sessionStorage.getItem(STORAGE_KEYS.registerDraft)).not.toBeNull()
+  })
+
+  it('shows no sign-in before the last step, and only a quiet line while it is not known yet', async () => {
+    window.sessionStorage.setItem(STORAGE_KEYS.registerDraft, JSON.stringify({ version: 1, step: 4, form: VALID_FORM }))
+    const { unmount } = renderWithProviders(<RegisterPanel />, { auth: signedOut() })
+    await stepHeading('Saņemšana')
+    expect(screen.queryByTestId('sign-in')).toBeNull()
+    unmount()
+
+    window.sessionStorage.setItem(STORAGE_KEYS.registerDraft, JSON.stringify({ version: 1, step: 5, form: VALID_FORM }))
+    renderWithProviders(<RegisterPanel />)
+    await stepHeading('Pārskats un iesniegšana')
+    expect(screen.getByText('Pārbauda pieteikšanos...')).toBeInTheDocument()
+    expect(screen.queryByTestId('sign-in')).toBeNull()
+  })
+
+  it('uses another account through the sign-in', async () => {
+    window.sessionStorage.setItem(STORAGE_KEYS.registerDraft, JSON.stringify({ version: 1, step: 5, form: VALID_FORM }))
+    const auth = signedInAs('a@b.lv')
+    renderWithProviders(<RegisterPanel />, { auth })
+    await stepHeading('Pārskats un iesniegšana')
+    fireEvent.click(screen.getByRole('button', { name: 'Lietot citu kontu' }))
+    await waitFor(() => expect(auth.signOut).toHaveBeenCalledOnce())
   })
 })

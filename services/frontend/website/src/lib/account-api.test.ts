@@ -3,12 +3,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CSRF_HEADER, CSRF_VALUE } from '@shared/contracts'
 
 import { fail, mockApi, ok } from '@/components/profile-editor/fetch-mock'
+import { setAuthorizationProvider } from './auth-header'
 import {
   API_PATHS,
   apiRequest,
   fetchMe,
+  headersFor,
   interpretBody,
-  login,
   requestSubscriberList,
   submitApplication,
 } from './account-api'
@@ -45,19 +46,40 @@ describe('interpretBody', () => {
   })
 })
 
+describe('headersFor', () => {
+  it('adds the session only when there is one', () => {
+    expect(headersFor('GET', false, null)).toEqual({ accept: 'application/json' })
+    expect(headersFor('GET', false, 'Bearer jwt')).toEqual({ accept: 'application/json', authorization: 'Bearer jwt' })
+    expect(headersFor('POST', true, 'Dev a@b.lv')).toEqual({
+      accept: 'application/json',
+      'content-type': 'application/json',
+      [CSRF_HEADER]: CSRF_VALUE,
+      authorization: 'Dev a@b.lv',
+    })
+  })
+})
+
 describe('apiRequest', () => {
   afterEach(() => {
     vi.useRealTimers()
+    setAuthorizationProvider(null)
   })
 
   it('sends the CSRF header and JSON body on a POST', async () => {
-    const fetchMock = mockApi({ 'POST /api/auth/login': ok({ email: 'a@b.lv', role: 'charity' }) })
-    const result = await login('a@b.lv', 'secret')
-    expect(result).toEqual({ ok: true, data: { email: 'a@b.lv', role: 'charity' } })
+    const fetchMock = mockApi({ 'POST /api/applications': ok({ id: 'c1' }) })
+    const result = await submitApplication({ acceptTerms: true } as never)
+    expect(result).toEqual({ ok: true, data: { id: 'c1' } })
     const init = fetchMock.mock.calls[0]?.[1]
     expect(init?.headers).toMatchObject({ [CSRF_HEADER]: CSRF_VALUE, 'content-type': 'application/json' })
-    expect(init?.credentials).toBe('same-origin')
-    expect(JSON.parse(String(init?.body))).toEqual({ email: 'a@b.lv', password: 'secret' })
+    expect(init?.headers).not.toHaveProperty('authorization')
+    expect(JSON.parse(String(init?.body))).toEqual({ acceptTerms: true })
+  })
+
+  it("sends the signed-in person's session as the Authorization header", async () => {
+    setAuthorizationProvider(async () => 'Bearer header.payload.signature')
+    const fetchMock = mockApi({ 'GET /api/auth/me': ok({ email: 'a@b.lv', role: null }) })
+    expect(await fetchMe()).toEqual({ ok: true, data: { email: 'a@b.lv', role: null } })
+    expect(fetchMock.mock.calls[0]?.[1]?.headers).toMatchObject({ authorization: 'Bearer header.payload.signature' })
   })
 
   it('sends no CSRF header and no body on a GET', async () => {

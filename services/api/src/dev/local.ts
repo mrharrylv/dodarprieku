@@ -1,5 +1,6 @@
 /** In-memory Deps for the dev server: same handlers, no AWS. */
 import { randomUUID } from 'node:crypto'
+import { createVerifier } from '../auth/verifier'
 import { loadConfig } from '../config'
 import type { Deps } from '../deps'
 import { createLogger, type LogSink } from '../log'
@@ -8,7 +9,7 @@ import type { Email } from '../mail/types'
 import { createMemoryRepository } from '../repo/memory'
 import { createMemoryStorage, type MemoryStorage } from '../storage/memory'
 
-export const LOCAL_SESSION_SECRET = 'local-dev-session-secret-not-for-production'
+export const LOCAL_IP_HASH_KEY = 'local-dev-ip-hash-key-not-for-production'
 
 export interface LocalDeps extends Deps {
   readonly storage: MemoryStorage
@@ -28,15 +29,19 @@ export const createLocalDeps = (
     SESSION_SECRET_PARAM: 'local',
     ADMIN_NOTIFY_EMAIL_PARAM: '',
     ENVIRONMENT: 'local',
+    // Set: real Clerk sign-in (the dev instance's key). Empty: the Dev scheme.
+    CLERK_PUBLISHABLE_KEY: env.CLERK_PUBLISHABLE_KEY ?? '',
   })
+  const log = createLogger({ service: 'dodarprieku-api', environment: 'local' }, sink)
   return {
     repo: createMemoryRepository(),
     storage: createMemoryStorage(),
     mailer: createMemoryMailer(printEmail),
     config,
-    secrets: { sessionSecret: LOCAL_SESSION_SECRET, adminNotifyEmail: 'admin@example.com' },
+    secrets: { ipHashKey: LOCAL_IP_HASH_KEY, adminNotifyEmail: 'admin@example.com' },
     now: () => new Date(),
     uuid: randomUUID,
-    log: createLogger({ service: 'dodarprieku-api', environment: 'local' }, sink),
+    log,
+    auth: createVerifier(config, log),
   }
 }

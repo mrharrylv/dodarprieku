@@ -51,6 +51,30 @@ describe('client', () => {
     expect(f.calls[1]?.body).toEqual({ reason: 'Nepilnīgs' })
   })
 
+  it('sends the session Authorization header when there is one', async () => {
+    const f = mockFetch({ 'GET /api/auth/me': () => ok({}), 'POST /api/admin/charities/c/restore': () => ok({}) })
+    const client = createClient({ fetchImpl: f.impl })
+    const api = endpoints(client)
+    await api.me()
+    expect(f.calls[0]?.headers.authorization).toBeUndefined()
+    client.setAuthorization(async () => 'Bearer abc')
+    await api.restore('c')
+    expect(f.calls[1]?.headers.authorization).toBe('Bearer abc')
+    expect(f.calls[1]?.headers[CSRF_HEADER]).toBe(CSRF_VALUE)
+    client.setAuthorization(async () => undefined)
+    await api.me()
+    expect(f.calls[2]?.headers.authorization).toBeUndefined()
+  })
+
+  it('sends the call without a header when the token cannot be read', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const f = mockFetch({ 'GET /api/auth/me': () => fail(401, 'unauthorized') })
+    const api = endpoints(createClient({ fetchImpl: f.impl, authorization: () => Promise.reject(new Error('offline')) }))
+    await expect(api.me()).rejects.toMatchObject({ code: 'unauthorized' })
+    expect(f.calls[0]?.headers.authorization).toBeUndefined()
+    expect(warn).toHaveBeenCalled()
+  })
+
   it('builds query strings and leaves empty params out', async () => {
     const f = mockFetch({
       'GET /api/admin/charities': () => ok([]),
@@ -69,8 +93,7 @@ describe('client', () => {
     const f = mockFetch({})
     const api = endpoints(createClient({ fetchImpl: f.impl }))
     const run = [
-      () => api.me(), () => api.login({ email: 'a', password: 'b' }), () => api.logout(),
-      () => api.setPassword({ token: 't', password: 'p' }), () => api.charity('x'),
+      () => api.me(), () => api.charity('x'),
       () => api.saveProfile('x', {} as never), () => api.approve('x'), () => api.reject('x'), () => api.suspend('x', 'r'),
       () => api.suspend('x'), () => api.restore('x'), () => api.resendInvite('x'), () => api.approveUpdate('x'),
       () => api.rejectUpdate('x', 'r'), () => api.rejectUpdate('x'), () => api.remove('x'), () => api.subscribers(),
@@ -79,15 +102,14 @@ describe('client', () => {
     ]
     for (const call of run) await call().catch((e: unknown) => expect(isApiError(e)).toBe(true))
     expect(f.calls.map((c) => `${c.method} ${c.url}`)).toEqual([
-      'GET /api/auth/me', 'POST /api/auth/login', 'POST /api/auth/logout', 'POST /api/auth/set-password',
-      'GET /api/admin/charities/x', 'PUT /api/admin/charities/x/profile', 'POST /api/admin/charities/x/approve',
+      'GET /api/auth/me', 'GET /api/admin/charities/x', 'PUT /api/admin/charities/x/profile', 'POST /api/admin/charities/x/approve',
       'POST /api/admin/charities/x/reject', 'POST /api/admin/charities/x/suspend', 'POST /api/admin/charities/x/suspend',
       'POST /api/admin/charities/x/restore', 'POST /api/admin/charities/x/resend-invite',
       'POST /api/admin/charities/x/update/approve', 'POST /api/admin/charities/x/update/reject',
       'POST /api/admin/charities/x/update/reject', 'DELETE /api/admin/charities/x', 'GET /api/admin/subscribers',
       'GET /api/admin/list-requests', 'POST /api/admin/list-requests/c/r/done', 'POST /api/uploads',
     ])
-    expect(f.calls[7]?.body).toEqual({})
+    expect(f.calls[4]?.body).toEqual({})
   })
 
   it('maps a rejected fetch to network and an abort to timeout', async () => {
@@ -112,13 +134,11 @@ describe('client', () => {
     const f = mockFetch({
       'GET /api/admin/subscribers': () => fail(401, 'unauthorized'),
       'GET /api/auth/me': () => fail(401, 'unauthorized'),
-      'POST /api/auth/login': () => fail(401, 'unauthorized'),
       'GET /api/admin/charities': () => fail(403, 'forbidden'),
     })
     const client = createClient({ fetchImpl: f.impl, onUnauthorized })
     const api = endpoints(client)
     await expect(api.me()).rejects.toBeInstanceOf(ApiError)
-    await expect(api.login({ email: 'a', password: 'b' })).rejects.toMatchObject({ code: 'unauthorized' })
     await expect(api.charities()).rejects.toMatchObject({ code: 'forbidden' })
     expect(onUnauthorized).not.toHaveBeenCalled()
     await expect(api.subscribers()).rejects.toMatchObject({ code: 'unauthorized' })

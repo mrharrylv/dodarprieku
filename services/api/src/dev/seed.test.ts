@@ -3,10 +3,10 @@ import type { PublicSnapshot } from '../../../shared/src/contracts'
 import { createApp } from '../app'
 import { silentLogger } from '../log'
 import { sniffContentType } from '../domain/upload'
-import { call, cookieToken, data } from '../test/helpers'
+import { call, data } from '../test/helpers'
 import { createLocalDeps } from './local'
 import { solidPng } from './png'
-import { DEV_ADMIN_EMAIL, DEV_CHARITY_EMAIL, DEV_PASSWORD, seedDev } from './seed'
+import { DEV_ADMIN_EMAIL, DEV_CHARITY_EMAIL, seedDev } from './seed'
 
 const seeded = async () => {
   const deps = { ...createLocalDeps({}, () => undefined), log: silentLogger }
@@ -32,16 +32,22 @@ describe('dev seed', () => {
     }
   })
 
-  it('lets the dev admin and charity log in over plain http', async () => {
+  it('signs the dev admin and charity in with the local Dev scheme (no Clerk key)', async () => {
     const deps = await seeded()
     const app = createApp(deps)
-    const admin = await call(app, 'POST', '/auth/login', { body: { email: DEV_ADMIN_EMAIL, password: DEV_PASSWORD } })
-    expect(admin.cookies?.[0]).not.toContain('Secure')
-    expect(data(await call(app, 'GET', '/admin/charities', { cookie: cookieToken(admin) }))).toHaveLength(8)
-    const charity = await call(app, 'POST', '/auth/login', { body: { email: DEV_CHARITY_EMAIL, password: DEV_PASSWORD } })
-    const view = data(await call(app, 'GET', '/account', { cookie: cookieToken(charity) }))
+    const dev = (email: string) => ({ headers: { authorization: `Dev ${email}` } })
+    expect(data(await call(app, 'GET', '/admin/charities', dev(DEV_ADMIN_EMAIL)))).toHaveLength(8)
+    const view = data(await call(app, 'GET', '/account', dev(DEV_CHARITY_EMAIL)))
     expect(view.stats.pledges).toBe(3)
     expect(view.stats.subscribers).toBe(1)
+    expect(data(await call(app, 'GET', '/auth/me', dev('new@example.com')))).toEqual({ email: 'new@example.com', role: null })
+  })
+
+  it('uses the real Clerk verifier when CLERK_PUBLISHABLE_KEY is set, and then refuses the Dev scheme', async () => {
+    const key = `pk_test_${Buffer.from('happy-fox-1.clerk.accounts.dev$').toString('base64')}`
+    const deps = { ...createLocalDeps({ CLERK_PUBLISHABLE_KEY: key }, () => undefined), log: silentLogger }
+    expect(deps.config.clerkFapiHost).toBe('happy-fox-1.clerk.accounts.dev')
+    expect(await deps.auth.verify(`Dev ${DEV_ADMIN_EMAIL}`)).toBeUndefined()
   })
 
   it('draws valid PNGs', () => {

@@ -17,8 +17,25 @@ npm run test:coverage  # fails under 70% statements, branches, functions or line
 npm run build          # tsc -b && vite build -> dist/
 ```
 
-Locally, start the API's dev server first (it seeds `admin@example.com` /
-`dev-password-123`).
+Locally, start the API's dev server first (it seeds `admin@example.com`).
+Without `VITE_CLERK_PUBLISHABLE_KEY` the dev server offers the local Dev
+sign-in: type that email, no password; the browser then sends
+`Authorization: Dev <email>`, which only a local API accepts. With the key
+(`make dev-admin` and `make run` pass `CLERK_PUBLISHABLE_KEY` through), it is
+Clerk's sign-in, as deployed. A production build without the key says
+"Pieslēgšanās šobrīd nav pieejama".
+
+## Sign-in
+
+`src/session/` is the only place that knows about Clerk. `SessionRoot` picks
+Clerk (`ClerkSession`: `ClerkProvider` with the Latvian `@shared/clerk-lv`
+copy and colours read from our tokens, `SignIn` with hash routing), the Dev
+fallback (`DevSession`) or `UnavailableSession`, and each provides an
+`AdminSession`: status, email, the Authorization header value, sign-out and
+the sign-in view. `context/auth.tsx` then asks `GET /api/auth/me` and lets in
+role `admin` only; anyone else sees why, with a sign-out. A later 401 signs
+out and says the session expired. Tests use the fake in `src/test/session.tsx`
+and never load Clerk.
 
 ## How it is served
 
@@ -33,7 +50,7 @@ base `/`.
 
 | Path | What |
 | --- | --- |
-| `src/lib/api.ts` | typed client over `@shared/contracts`: CSRF header on mutations, timeout, error codes, 401 means session expired |
+| `src/lib/api.ts` | typed client over `@shared/contracts`: the session's Authorization header on every call, CSRF header on mutations, timeout, error codes, 401 means session expired |
 | `src/lib/diff.ts` | live vs proposed profile, field by field and item by item |
 | `src/lib/csv.ts` | CSV export: quoting, formula guard, CRLF, UTF-8 BOM |
 | `src/lib/charity-table.ts` | search, filters and sort for the organisations table |

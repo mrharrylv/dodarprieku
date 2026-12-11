@@ -14,7 +14,7 @@ describe('app pipeline', () => {
 
   it('refuses, before routing, a request that did not come through CloudFront', async () => {
     const w = world()
-    const direct = await call(w.app, 'POST', '/auth/login', { originVerify: false, body: { email: 'a@b.lv', password: 'x' } })
+    const direct = await call(w.app, 'POST', '/subscribe', { originVerify: false, body: { email: 'a@b.lv', general: true } })
     expect(errorOf(direct)).toEqual({ status: 403, error: 'forbidden' })
     expect(errorOf(await call(w.app, 'GET', '/nope', { originVerify: false }))).toEqual({ status: 403, error: 'forbidden' })
     const forged = await call(w.app, 'GET', '/auth/me', { originVerify: false, headers: { [ORIGIN_VERIFY_HEADER]: 'guess' } })
@@ -30,21 +30,22 @@ describe('app pipeline', () => {
     expect(errorOf(await call(createApp(deps), 'GET', '/nope', { originVerify: false })).status).toBe(404)
   })
 
+  // POST /applications answers 401 to a signed-out caller, so 401 means the CSRF and Origin checks passed.
   it('requires the CSRF header on mutations', async () => {
     const w = world()
-    expect(errorOf(await call(w.app, 'POST', '/auth/logout', { csrf: false }))).toEqual({ status: 403, error: 'forbidden' })
-    expect((await call(w.app, 'POST', '/auth/logout')).status).toBe(200)
+    expect(errorOf(await call(w.app, 'POST', '/applications', { csrf: false }))).toEqual({ status: 403, error: 'forbidden' })
+    expect((await call(w.app, 'POST', '/applications')).status).toBe(401)
   })
 
   it('refuses a foreign Origin, allows ours and (locally) localhost', async () => {
     const w = world()
-    const post = (origin: string) => call(w.app, 'POST', '/auth/logout', { headers: { origin } })
+    const post = (origin: string) => call(w.app, 'POST', '/applications', { headers: { origin } })
     expect((await post('https://evil.example')).status).toBe(403)
-    expect((await post('https://dodarprieku.hagroup.lv')).status).toBe(200)
-    expect((await post('https://admin.dodarprieku.hagroup.lv')).status).toBe(200)
+    expect((await post('https://dodarprieku.hagroup.lv')).status).toBe(401)
+    expect((await post('https://admin.dodarprieku.hagroup.lv')).status).toBe(401)
     expect((await post('http://localhost:5173')).status).toBe(403)
     const local = world({ local: true })
-    expect((await call(local.app, 'POST', '/auth/logout', { headers: { origin: 'http://localhost:5173' } })).status).toBe(200)
+    expect((await call(local.app, 'POST', '/applications', { headers: { origin: 'http://localhost:5173' } })).status).toBe(401)
   })
 
   it('refuses oversized bodies and malformed JSON', async () => {

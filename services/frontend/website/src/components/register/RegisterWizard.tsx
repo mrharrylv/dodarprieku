@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 
 import type { PublicCharity } from '@shared/contracts'
 import { AboutSection } from '@/components/profile-editor/AboutSection'
@@ -11,7 +12,10 @@ import { OrganizationSection } from '@/components/profile-editor/OrganizationSec
 import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { Icon } from '@/components/ui/Icon'
-import { CONTACT } from '@/config/site'
+import { CONTACT, ROUTES } from '@/config/site'
+import { useLocale } from '@/hooks/useLocale'
+import { localePath } from '@/lib/locale-path'
+import { ReviewSignIn } from './ReviewAccount'
 import { ReviewStep } from './ReviewStep'
 import { SuccessScreen } from './SuccessScreen'
 import { useRegisterWizard } from './useRegisterWizard'
@@ -20,7 +24,7 @@ import { WizardProgress } from './WizardProgress'
 
 const SECTIONS = [OrganizationSection, AboutSection, LocationSection, NeedsSection, DeliverySection] as const
 
-const SUBMIT_ERRORS = ['validation', 'rate_limited', 'conflict', 'network', 'timeout', 'server'] as const
+const SUBMIT_ERRORS = ['unauthorized', 'validation', 'rate_limited', 'conflict', 'network', 'timeout', 'server'] as const
 
 /** The submit error's copy: a refused claim (the charity was claimed meanwhile) has its own. */
 const submitKeyOf = (error: string | null, errors: Readonly<Record<string, string>>): string | null => {
@@ -32,6 +36,7 @@ const submitKeyOf = (error: string | null, errors: Readonly<Record<string, strin
 /** The six-step registration (doc/specs/dodarprieku.md, flow 1); with `claim`, a claim of that imported charity. */
 export const RegisterWizard = ({ restore, claim }: { restore: boolean; claim?: PublicCharity | undefined }) => {
   const { t } = useTranslation('register')
+  const { locale } = useLocale()
   const wizard = useRegisterWizard(restore, claim)
   const { step, attempt, submit } = wizard
   const container = useRef<HTMLDivElement>(null)
@@ -57,7 +62,7 @@ export const RegisterWizard = ({ restore, claim }: { restore: boolean; claim?: P
   const Section = SECTIONS[step]
   const id = WIZARD_STEPS[step] ?? 'review'
   const hasErrors = Object.keys(wizard.errors).length > 0
-  const submitError = submit.kind === 'failed' ? submit.error : null
+  const submitError = submit.kind === 'failed' ? submit.error : submit.kind === 'signInNeeded' ? 'unauthorized' : null
   const submitKey = submitKeyOf(submitError, wizard.errors)
 
   return (
@@ -100,7 +105,14 @@ export const RegisterWizard = ({ restore, claim }: { restore: boolean; claim?: P
           {Section ? <Section form={wizard.form} update={wizard.update} errors={wizard.errors} /> : <ReviewStep wizard={wizard} />}
 
           {submitKey !== null && (
-            <Alert tone="error" title={t(`submitErrors.${submitKey}.title`)}>{t(`submitErrors.${submitKey}.body`, { email: CONTACT.email })}</Alert>
+            <Alert tone="error" title={t(`submitErrors.${submitKey}.title`)}>
+              {t(`submitErrors.${submitKey}.body`, { email: CONTACT.email })}
+              {submitKey === 'conflict' && (
+                <Link to={localePath(ROUTES.account, locale)} className="mt-1 flex min-h-11 items-center font-medium underline underline-offset-4">
+                  {t('submitErrors.conflict.link')}
+                </Link>
+              )}
+            </Alert>
           )}
         </div>
 
@@ -114,6 +126,8 @@ export const RegisterWizard = ({ restore, claim }: { restore: boolean; claim?: P
           </Button>
         </div>
       </form>
+
+      {step === REVIEW_STEP && <ReviewSignIn />}
     </div>
   )
 }

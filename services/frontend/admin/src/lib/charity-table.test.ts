@@ -3,8 +3,8 @@ import { summary } from '../test/fixtures'
 import { DEFAULT_QUERY, applyQuery, fold, matchesSearch, toggleSort } from './charity-table'
 
 const rows = [
-  summary({ id: '1', name: 'Ulubele', city: 'Ādaži', status: 'approved', views: 5, pledges: 1, updatedAt: '2026-11-03', passwordSet: true }),
-  summary({ id: '2', name: 'Bērnu nams Rīga', city: 'Rīga', category: 'bernu-nams', status: 'pending', views: 0, pledges: 0, updatedAt: '2026-11-05', passwordSet: false, accountEmail: 'nams@riga.example' }),
+  summary({ id: '1', name: 'Ulubele', city: 'Ādaži', status: 'approved', views: 5, pledges: 1, updatedAt: '2026-11-03', accountActive: true }),
+  summary({ id: '2', name: 'Bērnu nams Rīga', city: 'Rīga', category: 'bernu-nams', status: 'pending', views: 0, pledges: 0, updatedAt: '2026-11-05', accountActive: false, accountEmail: 'nams@riga.example' }),
   summary({ id: '3', name: 'Ārstu palīdzība', city: 'Cēsis', category: 'slimnica', status: 'suspended', views: 9, pledges: 4, updatedAt: '2026-11-01', hasPendingUpdate: true }),
   summary({ id: '4', name: 'Zupas virtuve', city: 'Rīga', category: 'zupas-virtuve', status: 'rejected', views: 9, pledges: 2, updatedAt: '2026-11-04' }),
 ]
@@ -37,7 +37,7 @@ describe('applyQuery', () => {
     expect(ids(applyQuery(rows, { ...DEFAULT_QUERY, sort: 'name', dir: 'asc' }))).toEqual(['3', '2', '1', '4'])
     expect(ids(applyQuery(rows, { ...DEFAULT_QUERY, sort: 'views', dir: 'desc' }))).toEqual(['3', '4', '1', '2'])
     expect(ids(applyQuery(rows, { ...DEFAULT_QUERY, sort: 'pledges', dir: 'asc' }))).toEqual(['2', '1', '4', '3'])
-    expect(ids(applyQuery(rows, { ...DEFAULT_QUERY, sort: 'passwordSet', dir: 'asc' }))).toEqual(['2', '3', '1', '4'])
+    expect(ids(applyQuery(rows, { ...DEFAULT_QUERY, sort: 'accountActive', dir: 'asc' }))).toEqual(['2', '3', '1', '4'])
     expect(ids(applyQuery(rows, { ...DEFAULT_QUERY, sort: 'city', dir: 'asc' }))).toEqual(['1', '3', '2', '4'])
     expect(ids(applyQuery(rows, { ...DEFAULT_QUERY, sort: 'status', dir: 'asc' }))).toEqual(['1', '2', '4', '3'])
   })

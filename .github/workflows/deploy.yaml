@@ -153,6 +153,9 @@ jobs:
           # src/config/site.ts). "off" turns visit statistics off.
           VITE_ANALYTICS_ENDPOINT: ${{ vars.VITE_ANALYTICS_ENDPOINT }}
           VITE_SITE_STYLE: ${{ vars.VITE_SITE_STYLE }}
+          # Clerk sign-in: the Environment variable CLERK_PUBLISHABLE_KEY
+          # (public). Unset: the account pages say sign-in is not available.
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ vars.CLERK_PUBLISHABLE_KEY }}
           # Google Analytics: only ever from the prod Environment, whatever
           # the dev Environment says, and the site loads it only after
           # consent. The CSP allows it in prod only (ga_enabled in prod.tfvars).
@@ -225,6 +228,8 @@ jobs:
   build-admin:
     needs: resolve
     runs-on: ubuntu-latest
+    # For vars.CLERK_PUBLISHABLE_KEY, which lives on the Environment.
+    environment: ${{ needs.resolve.outputs.environment }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -237,6 +242,9 @@ jobs:
           cache-dependency-path: ${{ env.ADMIN_DIR }}/package-lock.json
 
       - name: Admin (install, lint, typecheck, test with coverage, build)
+        env:
+          # Clerk sign-in (the same Environment variable as the website build).
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ vars.CLERK_PUBLISHABLE_KEY }}
         run: bash .github/scripts/package-checks.sh "$ADMIN_DIR" install lint typecheck test:coverage build
 
       - name: Generate file manifest

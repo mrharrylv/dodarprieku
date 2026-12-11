@@ -14,7 +14,6 @@ import { ListRequestsPage } from './pages/ListRequestsPage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { PledgesPage } from './pages/PledgesPage'
-import { SetPasswordPage } from './pages/SetPasswordPage'
 import { SubscribersPage } from './pages/SubscribersPage'
 import { UpdateDetailPage } from './pages/UpdateDetailPage'
 import { UpdatesPage } from './pages/UpdatesPage'
@@ -30,7 +29,7 @@ const RequireAdmin = () => {
       </div>
     )
   }
-  if (state.status === 'anonymous') {
+  if (state.status === 'anonymous' || state.status === 'denied') {
     return <Navigate to={PATHS.login} replace state={{ from: location.pathname + location.search }} />
   }
   return (
@@ -46,7 +45,7 @@ export const App = () => (
         typed or bookmarked; both mean the dashboard. */}
     <Route path="/admin/*" element={<Navigate to="/" replace />} />
     <Route path={PATHS.login} element={<LoginPage />} />
-    <Route path={PATHS.setPassword} element={<SetPasswordPage />} />
+    <Route path={PATHS.legacySetPassword} element={<Navigate to={PATHS.dashboard} replace />} />
     <Route element={<RequireAdmin />}>
       <Route index element={<DashboardPage />} />
       <Route path={PATHS.applications} element={<ApplicationsPage />} />

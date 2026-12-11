@@ -127,17 +127,17 @@ describe('rate limits', () => {
   it('allows up to the limit per scope and hashed ip, then refuses', async () => {
     const repo = createMemoryRepository()
     const results = []
-    for (let i = 0; i < RATE_LIMITS.forgot.limit + 1; i += 1) results.push(await checkRateLimit(repo, 'forgot', 'h1', now))
-    expect(results.filter(Boolean)).toHaveLength(RATE_LIMITS.forgot.limit)
+    for (let i = 0; i < RATE_LIMITS.applications.limit + 1; i += 1) results.push(await checkRateLimit(repo, 'applications', 'h1', now))
+    expect(results.filter(Boolean)).toHaveLength(RATE_LIMITS.applications.limit)
     expect(results.at(-1)).toBe(false)
-    expect(await checkRateLimit(repo, 'forgot', 'h2', now)).toBe(true)
-    expect(await checkRateLimit(repo, 'login', 'h1', now)).toBe(true)
-    expect(await checkRateLimit(repo, 'forgot', 'h1', new Date('2026-11-25T11:00:00Z'))).toBe(true)
+    expect(await checkRateLimit(repo, 'applications', 'h2', now)).toBe(true)
+    expect(await checkRateLimit(repo, 'subscribe', 'h1', now)).toBe(true)
+    expect(await checkRateLimit(repo, 'applications', 'h1', new Date('2026-11-25T11:00:00Z'))).toBe(true)
   })
 
   it('stores the window start and an expiry two windows later', async () => {
     const calls: unknown[][] = []
-    await checkRateLimit({ hitRateLimit: async (...a) => (calls.push(a), 1) }, 'login', 'h', now)
-    expect(calls[0]).toEqual(['login#h', '2026-11-25T10:15:00.000Z', Date.parse('2026-11-25T10:45:00Z') / 1000])
+    await checkRateLimit({ hitRateLimit: async (...a) => (calls.push(a), 1) }, 'pledges', 'h', now)
+    expect(calls[0]).toEqual(['pledges#h', '2026-11-25T10:00:00.000Z', Date.parse('2026-11-25T12:00:00Z') / 1000])
   })
 })

@@ -75,6 +75,22 @@ export const parseAnalyticsEndpoint = (raw: unknown, fallback: string | null): O
   return parseEndpoint(raw, 'VITE_ANALYTICS_ENDPOINT')
 }
 
+/** A Clerk publishable key: `pk_test_` or `pk_live_` and the instance's base64 id. */
+const CLERK_PUBLISHABLE_KEY = /^pk_(test|live)_[A-Za-z0-9+/=_-]+$/
+
+/**
+ * The Clerk publishable key, or `null` when sign-in is off. It is public (it
+ * names the Clerk instance and grants nothing), which is why it may be a
+ * `VITE_*` variable. A malformed one is logged and means off, never a guess.
+ */
+export const parseClerkPublishableKey = (raw: unknown): string | null => {
+  if (!isNonEmpty(raw)) return null
+  const key = raw.trim()
+  if (CLERK_PUBLISHABLE_KEY.test(key)) return key
+  console.error('[config] VITE_CLERK_PUBLISHABLE_KEY is not a Clerk publishable key. Sign-in is off.')
+  return null
+}
+
 const parseSiteUrl = (raw: unknown): string => {
   if (!isNonEmpty(raw)) return ''
   try {
@@ -110,6 +126,9 @@ export const ENV = {
   /** Google Analytics (GA4) id; set only on the prod environment. */
   gaMeasurementId: parseGaMeasurementId(import.meta.env.VITE_GA_MEASUREMENT_ID),
 
+  /** Clerk publishable key; `null` turns sign-in off (see `lib/auth-mode.ts`). */
+  clerkPublishableKey: parseClerkPublishableKey(import.meta.env.VITE_CLERK_PUBLISHABLE_KEY),
+
   isDev: import.meta.env.DEV,
   isProd: import.meta.env.PROD,
 } as const
@@ -119,6 +138,10 @@ export const hasConsentBackend = (): boolean => ENV.consentEndpoint !== null
 
 /** True when page views are reported to the CRM. The legal pages say so when it is. */
 export const hasAnalytics = (): boolean => ENV.analyticsEndpoint !== null
+
+/** True when this build signs people in with Clerk. */
+export const hasClerk = (env: { readonly clerkPublishableKey: string | null } = ENV): boolean =>
+  env.clerkPublishableKey !== null
 
 /**
  * True when this build may offer Google Analytics: a production build with a

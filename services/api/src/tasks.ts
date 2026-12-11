@@ -15,7 +15,6 @@ import { DEFAULT_DEMO_FRACTION, DEFAULT_DEMO_SEED, applyDemoNeeds, clearDemoNeed
 import { importCharities, removeImported } from './domain/import'
 import { IMPORT_SOURCE_RE, isImportedCharity } from './domain/imported'
 import { linksOf, type Deps } from './deps'
-import { createToken } from './handlers/auth'
 import { errorFields, maskEmail } from './log'
 import { adminInviteEmail } from './mail/templates'
 import type { AccountRecord } from './repo/types'
@@ -32,10 +31,10 @@ const inviteAdmin = async (deps: Deps, rawEmail: unknown): Promise<TaskResult> =
   const now = deps.now().toISOString()
   const account: AccountRecord = existing
     ? { ...existing, updatedAt: now }
-    : { email, role: 'admin', sessionVersion: 0, createdAt: now, updatedAt: now }
+    : { email, role: 'admin', createdAt: now, updatedAt: now }
   await deps.repo.putAccount(account)
-  const token = await createToken(deps, email, 'set-password')
-  const mailSent = await sendMail(deps, deps.log, email, adminInviteEmail(linksOf(deps.config), token))
+  // The admin signs in with Clerk under this email; the account record gives the role.
+  const mailSent = await sendMail(deps, deps.log, email, adminInviteEmail(linksOf(deps.config)))
   deps.log.info('admin invited', { email: maskEmail(email), created: !existing, mailSent })
   return { ok: true, data: { email, created: !existing, mailSent } }
 }

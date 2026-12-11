@@ -7,6 +7,7 @@ import '@/index.css'
 import i18n from '@/i18n'
 
 import { App } from '@/App'
+import { AuthRoot } from '@/context/auth/AuthRoot'
 import { PRERENDER_ATTR, REDIRECTING_ATTR, startupPlan } from '@/lib/prerender'
 
 const container = document.getElementById('root')
@@ -31,12 +32,17 @@ const plan = startupPlan({
   redirecting: document.documentElement.hasAttribute(REDIRECTING_ATTR),
 })
 
-// Must stay identical to the tree in entry-server.tsx (with its router) and
-// hydration.test.tsx, or hydration cannot reuse the prerendered markup.
+// Must render the same elements as the tree in entry-server.tsx (with its
+// router) and hydration.test.tsx, or hydration cannot reuse the prerendered
+// markup. AuthRoot (the sign-in: Clerk, or the dev server's own) is the one
+// difference, and it adds no element: it only provides context, and every
+// page renders the same `loading` sign-in state while hydrating.
 const app = (
   <StrictMode>
     <BrowserRouter>
-      <App />
+      <AuthRoot>
+        <App />
+      </AuthRoot>
     </BrowserRouter>
   </StrictMode>
 )
