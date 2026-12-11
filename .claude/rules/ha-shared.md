@@ -6,9 +6,9 @@
 Owner: Harry (HA Group). Claude Code loads this file in every project under
 `~/Dev`, before the project's own `CLAUDE.md`. **The project's file wins where
 the two differ**; this one holds what all projects have in common. Codex and other
-agents: `AGENTS.md` points here.
+agents: `AGENTS.md` points here. Last reviewed 2026-12-11.
 
-## 0. One setup for every project (Harry, 2026-11-30)
+## 0. One setup for every project (Harry, 2026-11-30; extended 2026-12-11)
 Every project, on the Mac and in the Claude app, runs on one set of rules and one
 settings file. `make -C ~/Dev help` lists the commands.
 
@@ -16,65 +16,78 @@ settings file. `make -C ~/Dev help` lists the commands.
 | --- | --- | --- |
 | Rules | this file | Mac: read from this parent folder. Repo: a copy in `.claude/rules/ha-shared.md`, because Claude app threads only see the repo |
 | Permissions | `~/Dev/.claude/settings.json` | Mac: merged into `~/.claude/settings.json` by `make -C ~/Dev setup`. Repo: a copy in `.claude/settings.json` |
+| Skills, agents, plugins | `~/.claude/` | Mac only, every folder |
 | Claude app projects | `~/Dev/.claude/claude-app/project-instructions.md` | the same text in every project's instructions |
-| New projects | `make -C ~/Dev new NAME=<name>` (websites: the `new-site` skill) | start with all of the above |
+| New projects | `make -C ~/Dev new NAME=<name>` (websites: the `new-website` skill) | start with all of the above |
+| Existing or hand-made folders | `make -C ~/Dev adopt DIR=<path>` | adds the missing standard files, never overwrites |
 
+- **Every folder under ~/Dev picks this up.** A SessionStart hook checks the
+  folder you start in. When the standard files are missing it says so, and
+  Claude runs `make -C ~/Dev adopt DIR=.` before other work (Harry, 2026-12-11:
+  "any folder which is created in this dev folder will always pick up the same
+  style, the same skills, the same architecture").
 - After changing this file or the shared settings, run `make -C ~/Dev setup` and
   `make -C ~/Dev sync-apply` (one PR per repo). Never edit `~/.claude/settings.json`,
   a repo's `.claude/settings.json` or its `.claude/rules/ha-shared.md` by hand.
-- No per-project permission lists. "Yes, and don't ask again" writes to
-  `<project>/.claude/settings.local.json`; `make -C ~/Dev audit` lists those rules.
-  Move a rule that belongs everywhere into the shared file, then delete the local file.
-- Claude app threads ignore `.claude/settings.json`, repo skills and `.mcp.json`; they
-  run in auto mode. There the rules in this file are the only guardrail.
-- In a repo on the Mac these rules can load twice (this file and the repo copy).
-  They are the same text.
+- No per-project permission lists; `make -C ~/Dev audit` lists stray `settings.local.json`
+  rules. Promote one that belongs everywhere into `~/Dev/.claude/settings.json`, then delete it.
+- Claude app threads ignore `.claude/settings.json`, repo skills and `.mcp.json`;
+  they run in auto mode. There this file is the only guardrail.
 
 ## 1. Before you start
 1. Read the project's `CLAUDE.md`, then its `README.md` and the doc for the area you
    touch (`doc/` or `docs/`; `docs/README.md` is the index where it exists).
-2. Read the project's own list (`TODO.md`, `docs/TODO.md`, `BACKLOG.md`,
-   `docs/13-roadmap.md`) and decisions (`docs/15-decisions.md`, ADRs). Do not
-   re-open a decision; propose a new ADR instead.
+2. Read the project's queue and decisions (`TODO.md`/`docs/TODO.md`, `FEATURES.md`,
+   `docs/15-decisions.md`, ADRs). Do not re-open a decision; propose a new ADR.
 3. **Docs win over code** until Harry changes them. If they disagree, say so.
 4. Run `make help` to see the commands. Use the Makefile target, not a hand-typed
    equivalent.
 
 ## 2. Standard project shape
-New projects, and changes to old ones, follow the same layout:
-
 | Path | Holds |
 | --- | --- |
 | `CLAUDE.md` | rules for agents (+ `AGENTS.md`, one line pointing at it) |
 | `README.md` | what it is, how to run it |
 | `Makefile` | `help install dev run verify test lint typecheck build e2e` (Kodols calls the gate `check`) |
+| `TODO.md`, `FEATURES.md` | the work queue and the registry of what shipped (in `doc/` or `docs/` where those exist) |
 | `doc/` or `docs/` | spec, architecture (binding), decisions, operations |
 | `apps/` or `services/` | the code, one folder per deployable |
 | `infrastructure/` | Terraform, `bootstrap.sh`, `aws/setup.sh` |
 | `scripts/` | project scripts, called from the Makefile |
 | `.github/workflows/` | CI and deploy, `workflow_dispatch` only |
-| `.nvmrc` / `.python-version` | pinned runtime |
+| `.nvmrc` / `.python-version` | pinned runtime (section 3) |
 
-Websites start from the template `mrharrylv/ha_website_template` via
-`bin/init-site.sh` (skills `do-this`, `new-site`, `deploy-dev`), never from scratch.
-Every other project starts with `make -C ~/Dev new NAME=<name>` (`PY=1` for Python,
-`IN=<folder>` to put it below `~/Dev/<folder>`), never from an empty folder.
+Websites start from the template `mrharrylv/ha_website_template` via its
+`bin/init-site.sh` (Mac skills `new-website`, `website-design`, `website-upgrade`;
+the template carries `do-this`, `new-site`, `deploy-dev`), never from scratch. Every other project starts with `make -C ~/Dev new NAME=<name>`
+(`PY=1` for Python, `IN=<folder>` to put it below `~/Dev/<folder>`).
 
-## 3. Tools and stack
-- Node 22 or 24 LTS (per `.nvmrc`), TypeScript strict, Vitest (Jest in Expo apps).
-  pnpm workspaces + turbo + Biome in Kodols; npm elsewhere. Do not switch a
-  project's package manager.
-- Python 3.12 in a project `.venv`, pytest.
-- React 19 + Vite + Tailwind on the web, Expo for mobile, Fastify/Node or Lambda
-  on the server, Terraform on AWS (eu), Firebase where a project already uses it.
+## 3. Stack (target versions, Harry 2026-12-11)
+| Area | Target | Notes |
+| --- | --- | --- |
+| Node | 24 LTS in `.nvmrc` and `engines` | Lambda `nodejs24.x`. Not 26 until Lambda has it |
+| TypeScript | 6.0, strict | not 7 yet: typescript-eslint does not support it |
+| Web | React 19.3, Vite 8, Tailwind 4.3 | the website template is the reference `package.json` |
+| Tests | Vitest 5 (Jest via `jest-expo` in Expo), Playwright for e2e | |
+| Lint/format | Biome, or ESLint flat config. One per repo, never both | pnpm + turbo + Biome in Kodols; npm elsewhere |
+| Mobile | Expo SDK 58 (React Native 0.88, New Architecture) | the `expo` plugin is enabled in Expo repos only |
+| Server | Fastify 5 or Lambda | |
+| Python | 3.14 in `.python-version`, `uv`, `ruff`, `pytest` | Lambda `python3.14` |
+| Infra | Terraform `~> 1.17` on AWS (eu), Firebase where a project already uses it | |
+
+- Older repos move up when someone works in them: one major bump per PR, gated by
+  `make verify`. Never switch a project's package manager.
 - Check UI changes in a real browser (Claude in Chrome, `/chrome`, or Playwright)
   or the simulator, not only in unit tests. Take screenshots when you report.
-- Bash working directory persists between calls: use absolute paths.
 
 ## 4. The gate: verify before every commit
 - Run the project's gate (`make verify`, or `make check` in Kodols) before every
   commit and quote its result. Never say work is done without having run it and
-  read the output.
+  read the output. A repo with no gate gets one first (`make -C ~/Dev adopt`).
+- Coverage: 80% minimum, overall and for new code, enforced by the gate (Vitest
+  `coverage.thresholds`, `pytest --cov-fail-under=80`). A repo without a threshold gets one.
+- When `.github/workflows/` changes, the gate also runs `actionlint` and
+  `zizmor --offline` on it.
 - Tests never call a real model or paid API: use the mock provider.
 - When a test fails, fix the code, not the test, unless you can say exactly why
   the test is wrong. Never skip, disable or loosen a test or a coverage threshold
@@ -86,7 +99,12 @@ Every other project starts with `make -C ~/Dev new NAME=<name>` (`PY=1` for Pyth
   (`master` in `event`).
 - **Never commit or push to `main` directly.** Work on a branch, open a PR
   (from `docs/templates/pull-request.md` where it exists), and **squash-merge your
-  own PR to `main` once the local gate is green.** Harry reviews after.
+  own PR to `main` once the local gate is green.** Harry reviews after. This is the
+  standing delivery target: do not ask where to deliver. **Except** where the default
+  branch has a `push:` workflow trigger: then the merge is a deploy and needs Harry's
+  word in the current conversation (check `.github/workflows/` first).
+- One task per branch and PR. Conventional commits (`feat|fix|refactor|docs|test|chore|perf|ci: ...`);
+  the message says why, not only what. No attribution lines (Harry turned them off).
 - After a merge, put the local checkout back on an up-to-date main:
   `git checkout main && git pull --ff-only`, and delete the merged branch.
 - Never force-push, never rewrite history on someone else's branch, never delete a
@@ -94,7 +112,11 @@ Every other project starts with `make -C ~/Dev new NAME=<name>` (`PY=1` for Pyth
 - **GitHub Actions run by hand only** (`workflow_dispatch`). Never add a `push:` or
   `pull_request:` trigger, never start or re-run a workflow unless Harry asks in
   the current conversation. If one starts by accident, cancel it.
-- One task per branch and PR. Commit messages say why, not only what.
+- Workflows: top-level `permissions:` least privilege, AWS through OIDC
+  (`role-to-assume`), never access keys.
+- Queue work: one queue item per branch. Its last commit removes the entry from
+  `TODO.md` and adds the `FEATURES.md` row, together. On the Mac the
+  `todo-delivery` skill has the full loop.
 
 ## 6. Deploys, DNS, infrastructure
 - **No deploy unless Harry asks in the current conversation** ("deploy dev").
@@ -123,9 +145,30 @@ Every other project starts with `make -C ~/Dev new NAME=<name>` (`PY=1` for Pyth
 - A new project that is not built from WEBSITE_TEMPLATE copies this setup
   (`zone_dns.tf`, `zone-dns.sh`, the secrets step in `infra.yaml`) before its
   first deploy. The zone apex is never automated.
+- After setting them: `gh secret list --env <env>` shows both with today's date, and the
+  DNS step's log shows `ZONE_USERNAME: ***`. A blank value means nothing was written,
+  whatever the tick says. Read `~/.claude/rules/common/zone-dns-secrets.md` before any
+  `ZONE_*` work.
+
+## 6b. Tests in deploy workflows (all projects, Harry 2026-11-30)
+Harry: "don't run GitHub action tests on deployments each time, on dev especially.
+Only on prod deployments you run the tests by default. If I ask you to deploy and
+skip tests, you can also, with the flag GitHub actions, skip that."
+- A deploy workflow never runs the test suite on a **dev** deploy. Tests run by
+  default only on **prod** deploys.
+- Every deploy workflow has a `workflow_dispatch` boolean input `skip_tests`
+  (default `false`). When Harry says "deploy and skip tests", start the prod
+  deploy with `-f skip_tests=true`. On dev it changes nothing.
+- Lint, type-check and the build still run on every deploy. Pull requests
+  (`ci.yaml`) and the local gate (`make verify`) still run the tests in full.
+- Website template and its copies: the `resolve` job calls
+  `.github/scripts/resolve-deploy.sh`, which outputs `run_tests`, and the build's
+  Test step has `if: needs.resolve.outputs.run_tests == 'true'`. Tested by
+  `.github/tests/resolve-deploy.test.sh`. Other projects copy the same shape.
 
 ## 7. Secrets
-- Never commit, print or log a secret. Keys live in `.env` / `.env.local`
+- Never commit, print or log a secret. If one may have leaked: stop, tell Harry,
+  rotate it, run the security-reviewer, and sweep the codebase for the same mistake. Keys live in `.env` / `.env.local`
   (git-ignored), AWS SSM SecureString, GitHub environment secrets, or the macOS
   Keychain. Never in a `VITE_*` variable, a tfvars, a committed file or a log.
 - Do not read `.env`, `.secrets*`, key files or `~/.ssh`/`~/.aws` (the settings
@@ -133,20 +176,25 @@ Every other project starts with `make -C ~/Dev new NAME=<name>` (`PY=1` for Pyth
 
 ## 8. Code rules
 - **Immutability.** Never mutate an argument, state or payload; return new objects.
-- **Small files.** 200-400 lines typical, 800 the ceiling, components under ~200.
+- **Small units.** Files 200-400 lines, 800 the ceiling, components under ~200,
+  functions under ~50 lines, nesting at most 4 levels.
 - **No hardcoded values.** Colours and sizes from tokens, contacts and routes from
   config, limits from constants, env through one validated module.
-- **Validate at the boundary**, on the client for UX and on the server as the control.
+- **Validate at the boundary** with a schema, on the client for UX and on the
+  server as the control. Parameterised queries only; sanitise any HTML you render.
 - **Errors are explicit**, each with a message the user can act on. No empty `catch {}`.
 - **Contracts are binding.** Shared types, API routes and architecture docs change
   together with every call site, in the same commit.
-- Every new endpoint: auth, a permission check, an audit record.
+- Every endpoint: auth, a permission check, rate limiting, an audit record; CSRF
+  protection on cookie-authenticated changes. Errors never leak internals (stack traces,
+  SQL, paths). Required secrets are validated at startup.
 - Never log prompts, messages or document content above debug level.
 - **i18n:** every visible string from a locale file; all locales key-identical;
   write each language natively.
 - **Accessibility:** both themes, keyboard reachable, text contrast 4.5:1, touch
   targets 44px, colour never the only signal.
-- Prefer the existing module over a new one. Open the file; do not guess its exports.
+- Prefer the existing module over a new one, and a maintained library over new
+  code. Open the file; do not guess its exports.
 
 ## 9. Writing
 - **No em dashes in any visible text** (UI, docs, customer text, Latvian or
